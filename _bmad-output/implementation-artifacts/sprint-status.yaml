@@ -42,7 +42,8 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-07-13
-last_updated: 2026-09-27
+last_updated: 2026-10-03
+# v2k (2026-10-03): epic-12 (Tesla — état et préconditionnement) ajouté et démarré, sur demande directe de Florian (create-story, propositions UX validées en séance ; pas de sprint-change-proposal séparé, décision Florian). 52 entity_id réels Tesla Fleet relevés. Décisions : placement B (5ᵉ colonne RDC, UX-DR32), gestes irréversibles exclus par construction (FR-T5), TeslaMate hors HA donc hors périmètre. AD-19 (voiture endormie ≠ obsolète ; commande à réveil) — numéroté après AD-18 qui vit sur feat/11-1. Story 12.1 (lecture) contextualisée ; Task 0 = observer le sommeil de la voiture.
 # v2j (2026-09-27): story 9.5 (Électricité — naviguer dans le passé et vue mensuelle) contextualisée via create-story, sur demande directe de Florian. Étend 9.4 sans changer source/seam/coût : fenêtres explicites + period month (recorder.get_statistics), navigation moule /agenda (UX-DR31), comparaison « à date » par fenêtres tronquées calculées par HA (AD-17 précisé). Rouvre l'option « cumuls mois / comparaisons » écartée le 2026-07-23. Dépend de 9.4 done pour la preuve device ; codable avant. Task 0 : profondeur des statistiques linky (1 an d'import, coûts recalculés à la remise à zéro), purge_keep_days.
 # EPIC 1 (Fondation) DONE — stories 1.1-1.6 done (2026-07-15). Epic-1 retrospective optional. Next: epic-2 (pilotage).
 # v2 (2026-07-20): epics 7 (Arrosage) + 8 (Courses/NutriClaude) ajoutés au backlog depuis epics.md. Aucun fichier story v2 encore créé. Task 0 hors-repo requis avant epic-8.
@@ -163,6 +164,14 @@ development_status:
   10-2-page-detail-agenda-semaine-mois: done  # ✅ 2026-07-29 : preuve device validée (3 vues sans scroll, navigation, bouton « Aujourd'hui »). Le seam de 10.1 a servi 3 plages sans réécriture. 481 tests verts, TZ de la suite épinglé après l'incident des 8 déploiements en échec
   10-3-filtre-par-calendrier: backlog
   epic-10-retrospective: optional
+
+  # Epic 12 — Tesla : état et préconditionnement (ajouté 2026-10-03)
+  epic-12: in-progress  # démarré 2026-10-03 — 12.1 contextualisée (create-story). Intégration Tesla Fleet active, commandes vérifiées par Florian
+  12-1-tesla-coup-d-oeil-lecture: ready-for-dev  # story contextualisée 2026-10-03 ; Task 0 = observer la voiture endormie (statut off : valeurs gardées ou unavailable ?) ; preuve device = 5 colonnes RDC
+  12-2-preconditionner-la-voiture: backlog
+  12-3-regler-la-recharge: backlog
+  12-4-verrouiller-a-distance: backlog  # optionnelle — verrouiller seulement, jamais déverrouiller (FR-T5)
+  epic-12-retrospective: optional
 
 # Retrospective action items (see epic-1-retro-2026-07-15.md)
 action_items:

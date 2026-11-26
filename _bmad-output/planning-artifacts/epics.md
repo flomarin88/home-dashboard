@@ -554,6 +554,14 @@ FR-A2: **Page détail Agenda — jour / semaine / mois** — tap sur la micro-tu
 FR-A3: **Filtre par calendrier** — montrer/masquer chaque entité `calendar.*` mappée ; le filtre porte le **nom** du calendrier (UX-DR26), cibles **≥ 48px** (NFR2) ; l'état du filtre est **local à la vue, non persisté** (AD-1 — le dashboard ne détient aucun état propre).
 FR-A4 _(transverse)_: **Lecture par requête HA** — les plages viennent de **`calendar.get_events`** via `src/hakit/` (AD-17) ; l'app **ne calcule ni récurrences ni fuseaux** (AD-4) ; les `entity_id` des calendriers vivent dans le **mapping central** (AD-7) ; activer l'intégration Google Calendar dans HA = **Task 0**, hors app.
 
+_(Feature Tesla — HA-natif, intégration Tesla Fleet ; ajouté 2026-10-03)_
+
+FR-T1: **Tesla en un coup d'œil (accueil)** — une tuile dans la rangée RDC (5ᵉ colonne, UX-DR32) donne **niveau de batterie, autonomie, état de recharge** et ne parle de verrou, portières, vitres ou coffres **que s'ils sont anormaux** ; **lecture seule** ; tap → page `/tesla`.
+FR-T2: **Page détail `/tesla`** — trois cartes **Recharge / Confort / État**, sans scroll ; lecture seule en 12.1, contrôles ajoutés par 12.2-12.4.
+FR-T3: **Préconditionnement** — climatisation (marche/arrêt + consigne), dégivrage, sièges avant et volant chauffants, pilotés depuis `/tesla` avec un état intermédiaire **« réveil de la voiture »** (AD-19).
+FR-T4: **Recharge** — limite de recharge **par paliers** et marche/arrêt de la recharge, depuis `/tesla` (AD-19).
+FR-T5 _(transverse)_: **Gestes exclus du kiosque** — klaxon, appel de phares, « faire péter », HomeLink, **conduite sans clé**, ouverture des coffres, de la trappe et des vitres, **déverrouillage**, lecteur multimédia, mise à jour logicielle : **non mappés**, donc impossibles par construction. Raison : écran mural partagé, accessible aux enfants, sans undo possible sur ces gestes (un coffre avant ouvert ne se referme pas à distance ; la conduite sans clé autorise un démarrage sans téléphone). Décision Florian 2026-10-03.
+
 ### Non-Functional Requirements
 
 _(Aucun NFR neuf en v2 — les NFR v1 s'appliquent et sont étendus.)_
@@ -578,6 +586,7 @@ _(from Architecture Delta v2 — AD-12…AD-15, amendements AD-1/AD-2, Task 0, b
 - **[Bords durs Courses]** La RPC `generate_grocery_list_from_menu` **supprime tout le pending** puis régénère → traiter la liste pending comme **remplaçable en bloc** ; un pointage optimiste peut viser une ligne disparue → **converger vers la vérité serveur**. **Pas d'`updated_at`** ⇒ convergence par refetch/Realtime, pas par timestamp. **Fallback polling 15-30 s** si Realtime pose problème.
 - **[AD-16 amendé (2026-09-25) — Flux de consommation : lecture HA read-only, capteur OU statistique]** La conso élec/eau vient de HA en **lecture seule**, sous deux formes selon la source : **(a)** un **capteur** (état d'entité — reflet AD-3, obsolescence AD-6, mapping AD-7) quand la donnée est temps réel ; **(b)** une **statistique à long terme** (`recorder.get_statistics`, lecture par requête AD-17, identifiant de statistique dans le mapping AD-7 au même titre qu'un `entity_id`) quand la donnée n'existe qu'en **J-1** (Linky, `linky:<PRM>`). En (b), la tuile affiche le **dernier jour complet** et le **dit** (UX-DR30). Le **coût** reste une valeur d'affichage **jamais persistée côté app** (AD-1) : **calculé par HA** quand l'intégration produit une statistique de coût (ha-linky `costs`), sinon `conso × prix` côté app. Les **prix** et le **planning HC/HP** vivent dans HA (AD-4) — y compris pour le calcul de coût de l'add-on, alimenté par un capteur template de prix courant, jamais par des horaires dupliqués. Source par fournisseur **vérifiée/activée en Task 0** ; **repli** = seam read-only isolé (exception AD-2 conditionnelle, précédent `src/nutriclaude/`) si un fournisseur n'a pas d'intégration HA.
 - **[AD-17 — Lecture par requête : service HA à réponse, bornée au seam]** Les événements d'agenda ne sont **pas un état d'entité** : `calendar.*` n'expose que l'événement **courant/suivant**. Une **plage** (jour, semaine, mois) s'obtient par **`calendar.get_events`**, un service HA **qui retourne des données** (`callService` + `returnResponse: true`, exposé par `@hakit/core`). Ce mode reste **dans `src/hakit/`** — **aucune exception AD-2, aucun secret client**, contrairement à AD-12. Il **n'entre ni dans la couche pending (AD-11) ni dans l'optimisme (AD-5)** : c'est de la lecture. En revanche il a sa **propre politique de fraîcheur** — la réponse est datée de sa requête, **non poussée par le WebSocket** — donc **l'obsolescence AD-6, fondée sur l'état d'entité, ne la couvre pas** : rafraîchissement explicite (changement de plage, retour au premier plan, période), et sur échec **dernière réponse connue + indicateur d'obsolescence**, jamais de blanc. L'app **ne calcule ni récurrences ni fuseaux** — `get_events` renvoie les occurrences déjà déployées (AD-4). Précédent : `useHistory` (sparklines, Story 1.5) fait déjà cohabiter donnée récupérée et état reflété. **Deuxième instance (2026-09-25) : les statistiques à long terme.** Une statistique du recorder (ex. `linky:<PRM>`) n'a **ni état, ni entité, ni événement** ; elle se lit par **`recorder.get_statistics`** (`callService` + `returnResponse: true`, HA ≥ 2025.1), avec `period`, `types` (`change` pour l'énergie d'une période) et `units` (conversion Wh → kWh **par HA**). Mêmes règles : dans `src/hakit/`, fraîcheur propre (la réponse est datée de sa requête), rafraîchissement explicite (jour civil, connexion, premier plan, **et une relance horaire** parce que l'import J-1 tombe entre 6h et 10h30), dernière réponse + obsolescence sur échec, jamais de blanc. L'app **ne découpe ni ne somme** des périodes : elle demande à HA la granularité qu'elle affiche (AD-4). Aucune exception AD-2. **Précision (2026-09-27, Story 9.5) :** la même commande sert les périodes `month` (HA les accepte déjà), et une **fenêtre tronquée** (`end_time` en cours de mois) rend le `change` de la portion demandée — c'est ainsi qu'un mois en cours se compare « à date » à ses références, **sans somme côté app**.
+- **[AD-19 — Véhicule : voiture endormie ≠ obsolète ; commande à réveil]** _(Ajouté 2026-10-03, Epic 12. Numéro choisi après AD-18, qui vit sur la branche `feat/11-1-…` — pas de collision au merge.)_ La Tesla est reflétée par l'intégration **Tesla Fleet** de HA (entités ordinaires : AD-3, mapping AD-7). **(a) Lecture.** Une voiture **endormie** n'est **pas** une source obsolète : le WebSocket est vivant, les entités gardent leurs dernières valeurs, AD-6 ne voit rien — et c'est correct. Mais ces valeurs sont **figées** : les afficher nues ferait passer un niveau de batterie d'hier soir pour un relevé frais (même défaut que UX-DR30). L'état **en ligne / endormie** vient de `binary_sensor.parking_tesla_statut` ; quand il est `off`, la surface le **dit** et **date** les valeurs par le `last_changed` de ce capteur (l'heure d'endormissement ≈ dernier relevé). `last_reported` **n'est pas utilisable** : le client WebSocket (`home-assistant-js-websocket`, `entities.js`) ne mappe que `lc`/`lu` — vérifié 2026-10-03. Le comportement exact des entités pendant le sommeil (valeurs gardées ou `unavailable`) est **à observer en Task 0 de 12.1**, pas supposé. **(b) Commande (12.2+).** Une commande sur voiture endormie la réveille d'abord : **10 à 30 s** avant l'écho, contre < 1 s pour la maison. C'est AD-5 avec un **état transitionnel « réveil »** qui n'est **pas** un échec (comme `returning` pour l'aspirateur), et un **délai d'expiration propre au véhicule**, mesuré en Task 0 de 12.2 — jamais le délai par défaut de la couche pending. **(c) Mapping.** Les entités Tesla vivent dans une **config dédiée** (`teslaConfig()`), **jamais dans `ENTITIES`** : `climate()` renvoie le premier `climate` du mapping et `roomSensors()` exige une pièce — y verser la voiture détournerait silencieusement la tuile Climatisation de l'étage.
 
 ### UX Design Requirements
 
@@ -597,6 +606,8 @@ UX-DR28: **Agenda sur l'accueil = micro-tuile « prochain rendez-vous ».** Déc
 UX-DR29: **Page `/agenda` — jour, semaine en 7 rangées, mois en grille 7×6.** Mesuré sur maquette (`mock-agenda-detail.html`) : le chrome (barre 52 + fil d'Ariane 34 + rangée de contrôle 52 + paddings et gaps) laisse **~524px** de grille. **Mois** = 42 cellules de **134×79px** portant le numéro du jour, **2 puces d'événement** et un « +N » — vérifié sans débordement sur 4 cellules denses. **Semaine** = **7 rangées** de ~70px, **pas 7 colonnes** : à 134px de large une colonne-jour tronque tout, alors qu'en rangée chaque jour porte son nom, sa date et ses événements en clair. **Bascule et filtres partagent une seule rangée** (52px au lieu de 108) — c'est ce qui rend le mois respirable. Un calendrier masqué reste **visible et rappelable** (Nielsen 3), signalé par **trois** marques simultanées : bordure pointillée, texte barré, pastille grisée (jamais la couleur seule, UX-DR14/UX-DR26).
 UX-DR30: **Donnée différée = valeur datée.** Toute valeur qui n'est **pas** celle d'aujourd'hui porte **sa date dans son libellé** — « Hier · mer. 24 », « Avant-hier · mar. 23 » — jamais un chiffre nu qu'on lirait comme courant. Le libellé suit le jour réellement affiché (le **dernier jour complet disponible**), pas un jour calendaire supposé. L'absence de tout jour disponible est un **état rendu** (« Pas encore de relevé »), même empreinte que la version peuplée (UX-DR27). Instancie UX-DR14 (le sens ne repose jamais sur une seule modalité) pour la dimension temporelle. _(Ajouté 2026-09-25, Story 9.4 — une durée ou un coût périmé est indiscernable d'un chiffre frais, leçon AD-18b.)_
 UX-DR31: **Page `/electricite` navigable — même moule que `/agenda` (UX-DR29).** Une **rangée de contrôle unique de 52px** sous « ‹ Accueil » : bascule **Jour / Mois**, flèches **‹ ›**, rappel de période en mots, bouton de retour **« Dernier relevé »** — pas « Aujourd'hui » (il n'existe pas pour une source J-1, UX-DR30), pas « Hier » (faux avant l'import du matin). L'ancrage ne dépasse **jamais** le dernier jour complet ni le mois en cours ; un contrôle en butée reste **actif et idempotent**, jamais `disabled` (précédent 6.1/10.2). Les **variations** (vs mois précédent, vs même mois l'an dernier) sont des pourcentages **signés en mots et en chiffres** (« vs août : conso +12 % · coût +9 % ») — jamais la couleur seule (UX-DR14) ; une référence absente ou nulle rend « — », jamais 0 (AD-16). Le mois en cours porte « à date (N j) » dans son titre. _(Ajouté 2026-09-27, Story 9.5.)_
+UX-DR32: **Tuile Tesla — 5ᵉ colonne de la rangée RDC.** Décidé par Florian le 2026-10-03 (option B) : la rangée RDC passe de 4 à 5 tuiles (Salon · Aspirateur · Courses · Bureau · **Tesla**), donc d'environ **237 à 190px** de large pour **toutes** ses tuiles ; l'étage reste à 4. La barre supérieure n'est **pas** touchée (déjà saturée, 6 éléments). Coût assumé : c'est l'option écartée pour l'agenda en 10.1 (sparklines −21 %, mesuré en 10.1) ; **preuve sur l'iPad obligatoire** (TD-9). Anatomie : en-tête « Tesla » ; **valeur héros = niveau de batterie** (tabular-nums) ; autonomie en km **entiers** ; une ligne d'**état de recharge en mots** (« Débranchée », « En charge · pleine à 6 h 40 », « Charge terminée ») ; une ligne d'**alerte seulement si anormal** (« Non verrouillée », « Portière ouverte », « Vitre ouverte », « Coffre ouvert ») — rien quand tout va bien (Nielsen 8) ; pied **« En ligne »** ou **« Endormie · depuis HH:MM »** (AD-19a). Lecture seule : **aucun bouton sur la tuile**, la tuile entière ouvre `/tesla`.
+UX-DR33: **Page `/tesla` — trois cartes, zéro scroll.** Fil d'Ariane « ‹ Accueil · Tesla » + rappel de fraîcheur (AD-19a) dans la même rangée ; puis **Recharge** (niveau, autonomie, état, limite, puissance, vitesse, énergie ajoutée, fin de charge, câble), **Confort** (températures intérieure/extérieure, climatisation et consigne, dégivrage, sièges, volant), **État** (verrou, sentinelle, portières, vitres, coffres, trappe, « À la maison » / « Hors de la maison »). En 12.1, les états de confort s'affichent en **texte**, jamais sous une forme qui ressemble à un interrupteur (Nielsen 4 : ce qui a l'air touchable doit l'être). Un champ **sans objet** (fin de charge hors charge) rend « — », jamais « Hors ligne » : seule l'entité héros (niveau de batterie) décide de l'obsolescence de la surface.
 
 ### FR Coverage Map (v2)
 
@@ -616,6 +627,11 @@ FR-A1: Epic 10 — Prochain rendez-vous sur l'accueil (micro-tuile, lecture HA p
 FR-A2: Epic 10 — Page détail Agenda (bascule Jour / Semaine / Mois)
 FR-A3: Epic 10 — Filtre par calendrier
 FR-A4: Epic 10 — Lecture par requête `calendar.get_events` (transverse)
+FR-T1: Epic 12 — Tesla en un coup d'œil (tuile RDC, lecture)
+FR-T2: Epic 12 — Page détail `/tesla` (lecture en 12.1)
+FR-T3: Epic 12 — Préconditionnement (commande à réveil, AD-19)
+FR-T4: Epic 12 — Recharge (limite par paliers, marche/arrêt)
+FR-T5: Epic 12 — Gestes exclus du kiosque (transverse)
 
 ## Epic List (v2)
 
@@ -634,6 +650,10 @@ Des **micro-tuiles** dans la barre supérieure (moule météo/tortue/plante, Sto
 ### Epic 10: Agenda — coup d'œil sur la journée
 Les événements **Google Calendar** du foyer, reflétés depuis HA en lecture seule : le **prochain rendez-vous** en micro-tuile sur l'accueil (UX-DR28), et une **page profonde jour / semaine / mois** avec un **filtre par calendrier**. HA-natif de bout en bout (intégration Google côté HA, **aucun secret côté kiosque**, aucun second seam) — mais un **mode de lecture neuf** : la plage vient d'un **service à réponse** (`calendar.get_events`, AD-17), pas d'un état d'entité. Après cet epic, Florian sait ce qui l'attend en passant dans la cuisine, et déplie sa journée, sa semaine ou son mois d'un tap.
 **FRs covered:** FR-A1, FR-A2, FR-A3, FR-A4
+
+### Epic 12: Tesla — état et préconditionnement
+La **Tesla Model 3** du foyer, garée sur le parking privé avec sa borne, reflétée depuis HA (intégration **Tesla Fleet**, commandes fonctionnelles) : une **tuile en 5ᵉ colonne** de la rangée RDC qui répond à « branchée ? chargée ? » sans ouvrir l'appli Tesla, une **page `/tesla`**, puis les gestes **réversibles** — préchauffer, dégivrer, régler la recharge. Les gestes à conséquence irréversible ou dangereuse depuis un écran partagé sont **exclus par construction** (FR-T5). Nouveauté technique : une source qui **dort** (AD-19). Après cet epic, Florian sait en passant dans la cuisine si la voiture sera prête, et la préchauffe d'un geste les matins d'hiver.
+**FRs covered:** FR-T1, FR-T2, FR-T3, FR-T4, FR-T5
 
 ## Epic 7: Arrosage des plantes
 
@@ -1052,3 +1072,92 @@ So that je ne vois que ce qui me concerne quand la semaine est chargée.
 **Given** tous les calendriers masqués
 **When** la vue se rend
 **Then** l'état vide s'affiche (UX-DR27) — jamais un écran blanc qui ressemblerait à une panne
+
+## Epic 12: Tesla — état et préconditionnement
+
+La Tesla Model 3 du foyer, HA-natif via l'intégration **Tesla Fleet** (52 entités, relevées par Florian le 2026-10-03, appareil « Tesla », zone « Parking »). Les stories procèdent par **risque croissant** : lire d'abord (aucun geste), puis les gestes réversibles de confort, puis la recharge, puis — en option — le verrouillage. TeslaMate (`tesla.florianmarin.me`) **n'est pas exposé dans HA** à ce jour : hors périmètre, piste ultérieure pour une lecture qui ne dépend pas du sommeil de la voiture.
+
+> **Task 0 (hors-repo) :** aucune pour l'intégration (Fleet active, clé virtuelle appairée, commandes vérifiées par Florian le 2026-10-03). Les observations de comportement (sommeil, délai de réveil) sont des **Task 0 par story**, parce qu'elles conditionnent chacune un choix différent.
+>
+> **Décisions Florian (2026-10-03) :** placement **B** (UX-DR32) ; gestes exclus (FR-T5) ; parking privé avec borne.
+
+### Story 12.1: Tesla en un coup d'œil (tuile + page, lecture)
+
+_Tracer bullet : fonde la config dédiée (AD-19c), la lecture « endormie ≠ obsolète » (AD-19a), la tuile en 5ᵉ colonne et la page `/tesla`. Aucun geste._
+
+As a Florian,
+I want voir sur l'accueil si la Tesla est branchée et combien elle a de batterie,
+So that je n'ouvre plus l'appli Tesla juste pour vérifier que j'ai pensé à la brancher.
+
+**Acceptance Criteria:**
+
+**Given** les `entity_id` réels relevés le 2026-10-03, inscrits dans une config dédiée `teslaConfig()` (AD-7, AD-19c)
+**When** l'accueil s'affiche
+**Then** une **tuile Tesla** occupe la **5ᵉ colonne** de la rangée RDC (UX-DR32) et affiche niveau de batterie, autonomie en km entiers et état de recharge en mots — **en lecture seule**
+**And** `climate()` renvoie toujours la clim de l'étage, et **aucune** entité Tesla n'est dans `ENTITIES`
+
+**Given** la voiture endormie (`binary_sensor.parking_tesla_statut` = `off`)
+**When** la tuile ou la page se rend
+**Then** les dernières valeurs s'affichent **datées** — « Endormie · depuis HH:MM » — et **jamais** comme un relevé courant (AD-19a, UX-DR30)
+
+**Given** un verrou ouvert, une portière, une vitre ou un coffre ouvert
+**When** la tuile se rend
+**Then** une ligne d'alerte le dit en mots ; **rien** ne s'affiche quand tout est normal (UX-DR32)
+
+**Given** la tuile tapée
+**When** la page `/tesla` s'ouvre
+**Then** trois cartes Recharge / Confort / État tiennent **sans scroll** à 1024×748 (UX-DR33)
+
+**Given** HA injoignable ou le niveau de batterie `unavailable`
+**When** la surface se rend
+**Then** dernière valeur connue + « Hors ligne » (AD-6), jamais de blanc ; un champ sans objet rend « — »
+
+### Story 12.2: Préconditionner la voiture
+
+_Premier geste : AD-5 avec l'état transitionnel « réveil » (AD-19b)._
+
+As a Florian,
+I want lancer la clim ou le dégivrage depuis la cuisine,
+So that la voiture est chaude et le pare-brise dégagé quand je sors.
+
+**Acceptance Criteria:**
+
+**Given** la page `/tesla`
+**When** je bascule climatisation, dégivrage, un siège ou le volant
+**Then** retour visuel immédiat, puis un état **« Réveil de la voiture… »** tant que la voiture dort, puis convergence sur l'écho HA — le réveil n'est **jamais** affiché comme un échec (AD-19b)
+**And** le délai d'expiration est celui **mesuré en Task 0** (réveil réel), pas le délai par défaut
+
+**Given** le délai dépassé sans écho
+**When** la surface se rend
+**Then** retour à l'état confirmé + « Voiture injoignable » en mots (Nielsen 9)
+
+### Story 12.3: Régler la recharge
+
+As a Florian,
+I want régler la limite de recharge et lancer ou arrêter la charge,
+So that je prépare un long trajet sans ouvrir l'appli Tesla.
+
+**Acceptance Criteria:**
+
+**Given** la carte Recharge
+**When** je choisis une limite
+**Then** elle se choisit **par paliers** (valeurs à confirmer avec Florian, défaut 80 / 90 / 100 %), cibles ≥ 48px, avec le même flux réveil → convergence que 12.2
+
+**Given** le câble débranché
+**When** la carte se rend
+**Then** le geste marche/arrêt n'est pas proposé — il n'aurait aucun effet
+
+### Story 12.4 _(optionnelle)_: Verrouiller à distance
+
+_Le geste qui rassure, sans celui qui expose : **verrouiller seulement**, jamais déverrouiller (FR-T5)._
+
+As a Florian,
+I want verrouiller la voiture depuis la cuisine si je vois qu'elle ne l'est pas,
+So that je n'ai pas à redescendre au parking.
+
+**Acceptance Criteria:**
+
+**Given** `lock.parking_tesla_verrou` à `unlocked`
+**When** la tuile ou la page se rend
+**Then** un geste **« Verrouiller »** est proposé ; à `locked`, aucun geste n'est proposé — et **aucun chemin** ne mène à `lock.unlock`
+
