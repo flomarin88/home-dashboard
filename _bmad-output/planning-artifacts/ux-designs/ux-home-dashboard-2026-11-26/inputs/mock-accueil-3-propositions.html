@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accueil — 3 propositions (volets, lumières, caméras)</title>
+<style>
+/* Tokens = DESIGN.md (Glass Gradient, final). Écrans à l'échelle 1:1 du kiosque : 1024×748 CSS px. */
+:root{
+  --ground: linear-gradient(135deg,#1a1140 0%,#122a3a 55%,#251034 100%);
+  --card:rgba(255,255,255,.06); --card-b:rgba(255,255,255,.12);
+  --tile:rgba(255,255,255,.04); --tile-b:rgba(255,255,255,.10);
+  --text:#f2f4fa; --muted:#aab3c8;
+  --lights:#ffb23e; --shut:#4aa3ff; --clim:#35e0d8; --vac:#a06bff;
+  --ok:#38d17a; --alert:#ff5d5d; --stale:#5b6172;
+  --pg:#0a0c10; --pg-panel:#12151c; --pg-line:#262b36; --pg-muted:#8b93a3;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--pg);color:#e6e9ef;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;line-height:1.4}
+.page{max-width:1120px;margin:0 auto;padding:32px 24px 80px}
+h1{font-size:26px;margin:0 0 6px;letter-spacing:-.02em}
+.lead{color:var(--pg-muted);margin:0 0 28px;max-width:860px}
+h2.dir{font-size:20px;margin:56px 0 6px;display:flex;gap:10px;align-items:center}
+.tag{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:3px 9px;border-radius:999px;background:var(--pg-line);color:var(--pg-muted)}
+.tag.rec{background:#173a26;color:#7be3a4}
+.why{color:#b6bdcb;max-width:900px;margin:0 0 16px;font-size:14px}
+.note{font-size:13px;color:var(--pg-muted);margin:8px 0 0}
+.assume{display:inline-block;font-size:11px;font-weight:700;color:#ffcf7a;background:#3a2a10;border-radius:6px;padding:1px 6px;margin-left:6px}
+
+/* ---------- Kiosque ---------- */
+.screen{width:1024px;height:748px;background:var(--ground);border-radius:18px;padding:24px;color:var(--text);
+  display:flex;flex-direction:column;gap:14px;overflow:hidden;position:relative;box-shadow:0 0 0 10px #0d0f14,0 0 0 12px #2a2e38,0 24px 60px rgba(0,0,0,.6)}
+.screen *{min-width:0}
+.top{display:flex;align-items:center;gap:8px;height:56px;flex:0 0 auto}
+.clock{font-size:34px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-right:auto;line-height:1}
+.clock small{display:block;font-size:12px;color:var(--muted);font-weight:500;letter-spacing:0;margin-top:3px}
+.chip{min-height:52px;padding:6px 11px;border-radius:20px;background:var(--card);border:1px solid var(--card-b);font-size:12px;display:flex;flex-direction:column;justify-content:center;white-space:nowrap}
+.chip b{font-size:15px;font-variant-numeric:tabular-nums}
+.chip span{color:var(--muted);font-size:11px}
+.sec-h{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0}
+.card{background:var(--card);border:1px solid var(--card-b);border-radius:20px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.t{background:var(--tile);border:1px solid var(--tile-b);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.t .name{font-size:14px;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:6px}
+.t .meta{font-size:12px;color:var(--muted)}
+.temp{font-size:24px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.temp-xl{font-size:36px;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:var(--clim)}
+.spark{height:26px;border-radius:6px;background:linear-gradient(180deg,rgba(53,224,216,.0),rgba(53,224,216,.12));position:relative;overflow:hidden}
+.spark:after{content:"";position:absolute;left:0;right:0;top:12px;border-top:2px solid rgba(53,224,216,.7);transform:skewY(-4deg)}
+.bat{font-size:11px;color:var(--ok);font-variant-numeric:tabular-nums}
+.btn{min-height:48px;min-width:48px;border-radius:9px;border:1px solid var(--tile-b);background:var(--tile);color:var(--text);font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 10px}
+.btn.kid{min-height:56px;min-width:56px}
+.btn.l-on{background:rgba(255,178,62,.16);border-color:rgba(255,178,62,.45);box-shadow:0 0 20px rgba(255,178,62,.15);color:var(--lights)}
+.btn.sh{border-color:rgba(74,163,255,.45);background:rgba(74,163,255,.12)}
+.btn.prim{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.3);min-height:56px;font-size:16px}
+.lamp-on{background:rgba(255,178,62,.16)!important;border-color:rgba(255,178,62,.45)!important;box-shadow:0 0 20px rgba(255,178,62,.15)}
+.lamp-on .st{color:var(--lights)}
+.st{font-size:12px;color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;background:var(--muted)}
+.dot.ok{background:var(--ok)} .dot.al{background:var(--alert)} .dot.on{background:var(--lights);box-shadow:0 0 8px var(--lights)}
+.bar{height:5px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--shut)}
+.master{border-radius:14px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.master.l{background:rgba(255,178,62,.12);border:1px solid rgba(255,178,62,.35)}
+.master.s{background:rgba(74,163,255,.10);border:1px solid rgba(74,163,255,.35)}
+.row{display:flex;align-items:center;gap:8px}
+.grow{flex:1}
+.cam-line{display:flex;justify-content:space-between;align-items:center;font-size:13px}
+.calm{color:var(--ok);font-size:12px}
+
+/* Takeover */
+.video{position:absolute;inset:0;border-radius:18px;overflow:hidden;
+  background:
+   radial-gradient(ellipse 120px 260px at 58% 62%, rgba(20,20,24,.95) 0 60%, transparent 61%),
+   radial-gradient(circle 46px at 58% 33%, rgba(20,20,24,.95) 0 98%, transparent 100%),
+   linear-gradient(180deg,#3d4a55 0%,#56636b 45%,#2f3a2e 46%,#22301f 100%)}
+.video:before{content:"";position:absolute;left:8%;top:18%;width:22%;height:46%;background:#4a3a2c;border:6px solid #2b211a;border-radius:4px}
+.ovl-top{position:absolute;left:24px;right:24px;top:24px;display:flex;align-items:center;gap:10px}
+.live{background:rgba(255,93,93,.18);border:1px solid rgba(255,93,93,.6);color:#ffd3d3;border-radius:999px;padding:6px 12px;font-weight:700;font-size:13px;display:flex;gap:6px;align-items:center}
+.glass{background:rgba(10,12,20,.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.18);border-radius:20px;padding:10px 14px}
+.ovl-bot{position:absolute;left:24px;right:24px;bottom:24px;display:flex;gap:10px;align-items:flex-end}
+.count{height:4px;border-radius:2px;background:rgba(255,255,255,.2);overflow:hidden;margin-top:8px}
+.count i{display:block;height:100%;width:62%;background:#fff}
+.banner{position:absolute;left:50%;transform:translateX(-50%);top:16px;z-index:5;display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px;border-radius:20px;background:rgba(40,16,22,.85);border:1px solid rgba(255,93,93,.55);box-shadow:0 10px 30px rgba(0,0,0,.4);font-size:14px;backdrop-filter:blur(8px)}
+
+/* Tables */
+table{border-collapse:collapse;width:100%;font-size:13px;margin-top:14px}
+th,td{border-bottom:1px solid var(--pg-line);padding:7px 8px;text-align:left;vertical-align:top}
+th{color:var(--pg-muted);font-weight:600}
+.box{background:var(--pg-panel);border:1px solid var(--pg-line);border-radius:12px;padding:16px 18px;margin-top:16px;font-size:14px}
+.box h3{margin:0 0 8px;font-size:15px}
+.box ul{margin:6px 0 0;padding-left:18px}
+.box li{margin:3px 0}
+.pros{color:#9fe0b6}.cons{color:#ffb4b4}
+</style>
+</head>
+<body>
+<div class="page">
+<h1>Accueil : 3 propositions</h1>
+<p class="lead">Trois façons d'organiser l'accueil pour accueillir <b>volets</b>, <b>lumières</b> et <b>caméras</b>, dans le style Glass Gradient déjà validé. Les trois partagent la même <b>prise d'écran sur détection</b>, décrite en bas de page. Écrans à l'échelle réelle du kiosque (1024×748).
+Inventaire volets/lumières <span class="assume">SUPPOSÉ</span> : HA n'expose aujourd'hui aucun volet et une seule lumière (Bureau Elgato).</p>
+
+<!-- ======================= A ======================= -->
+<h2 class="dir">A · Pièce d'abord <span class="tag">évolution de l'existant</span></h2>
+<p class="why">On garde les deux rangées par étage. Chaque carte de pièce gagne une bande de commandes : lumière + volet ▲▼. La pièce reste l'atome qu'on touche. Les caméras forment une tuile « Extérieur » au RDC.</p>
+<div class="screen">
+  <div class="top">
+    <div class="clock">14:32<small>jeudi 26 novembre</small></div>
+    <div class="chip"><b>8° ↓</b><span>72 %</span></div>
+    <div class="chip"><b>6,2 kWh</b><span>hier · 1,12 €</span></div>
+    <div class="chip"><b>🐢 1/2</b><span>tortues</span></div>
+    <div class="chip"><b>🪴 ✓</b><span>arrosées</span></div>
+    <div class="chip"><b>Jaune</b><span>ce soir</span></div>
+    <div class="chip"><b>Piscine</b><span>17:30</span></div>
+  </div>
+  <p class="sec-h">Étage</p>
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">
+    <div class="t"><div class="name">Climatisation <span class="st">Arrêt</span></div><div class="temp-xl">22°</div><div class="row"><div class="btn">−</div><div class="grow"></div><div class="btn">+</div></div></div>
+    <div class="t"><div class="name">Parents</div><div class="temp">20,8°</div><div class="meta">CO₂ 640 · 48 %</div><div class="spark"></div><div class="row"><div class="btn grow">💡 Éteinte</div><div class="btn sh">▲</div><div class="btn sh">▼</div></div></div>
+    <div class="t"><div class="name">Gaspard</div><div class="temp">21,2°</div><div class="meta">CO₂ 710 · 51 %</div><div class="spark"></div><div class="row"><div class="btn kid grow l-on">💡</div><div class="btn kid sh">▲</div><div class="btn kid sh">▼</div></div></div>
+    <div class="t"><div class="name">Nathan</div><div class="temp">21,0°</div><div class="meta">CO₂ 690 · 50 %</div><div class="spark"></div><div class="row"><div class="btn kid grow">💡</div><div class="btn kid sh">▲</div><div class="btn kid sh">▼</div></div></div>
+  </div>
+  <p class="sec-h">Rez-de-chaussée</p>
+  <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:10px;flex:1">
+    <div class="t"><div class="name">Salon</div><div class="temp">21,4°</div><div class="meta">CO₂ 820</div><div class="spark"></div><div class="row"><div class="btn grow l-on">💡</div><div class="btn sh">▲</div><div class="btn sh">▼</div></div></div>
+    <div class="t lamp-on"><div class="name">Bureau</div><div class="st">💡 Allumée · 70 %</div></div>
+    <div class="t"><div class="name">Aspirateur <span class="bat">100 %</span></div><div class="st">À la base</div><div class="btn" style="border-color:rgba(160,107,255,.5)">Lancer</div></div>
+    <div class="t"><div class="name">Courses</div><div class="temp">12</div><div class="meta">articles</div></div>
+    <div class="t"><div class="name">Tesla</div><div class="temp">70 %</div><div class="meta">Débranchée</div></div>
+    <div class="t"><div class="name">Extérieur</div><div class="cam-line">Entrée <span class="bat">87 %</span></div><div class="cam-line">Jardin <span class="bat">92 %</span></div><div class="calm">Calme</div></div>
+  </div>
+</div>
+<div class="box">
+  <h3>Lecture heuristique</h3>
+  <ul>
+    <li class="pros">+ Continuité totale : même modèle mental, migration douce (on ajoute des bandes, on ne refait pas l'accueil).</li>
+    <li class="pros">+ « Éteindre chez Gaspard » se fait sur la carte de Gaspard (Krug : aucun nom de catégorie à décoder).</li>
+    <li class="cons">− RDC à 6 colonnes (~155 px) : <b>les 3 boutons de 48 px du Salon ne tiennent pas</b>, le débordement est visible et volontairement laissé tel quel sur la maquette. Une 7ᵉ tuile ne rentre plus.</li>
+    <li class="cons">− Ne passe pas à l'échelle : une pièce à 2 lumières + 2 volets ne tient pas dans la bande. Pas de « Tout fermer » (Nielsen 7).</li>
+    <li class="cons">− Les commandes des chambres d'enfants (56 px) mangent la carte : le graphe rétrécit.</li>
+  </ul>
+  <p class="note">Score indicatif (diagnostic rapide Nielsen/Krug) : <b>6/10</b>. Densité et passage à l'échelle sont les deux lignes en échec.</p>
+</div>
+
+<!-- ======================= B ======================= -->
+<h2 class="dir">B · Par domaine <span class="tag rec">recommandée</span></h2>
+<p class="why">On revient à la colonne vertébrale de DESIGN.md : une carte par domaine, avec sa couleur d'accent. <b>Ambiance</b> (températures + clim) · <b>Lumières</b> et <b>Volets</b> avec leur commande groupée · <b>Extérieur & maison</b> (caméras, aspirateur, Tesla, courses). Tout est à un toucher, rien n'est caché.</p>
+<div class="screen">
+  <div class="top">
+    <div class="clock">14:32<small>jeudi 26 novembre</small></div>
+    <div class="chip"><b>8° ↓</b><span>72 %</span></div>
+    <div class="chip"><b>6,2 kWh</b><span>hier · 1,12 €</span></div>
+    <div class="chip"><b>🐢 1/2</b><span>tortues</span></div>
+    <div class="chip"><b>🪴 ✓</b><span>arrosées</span></div>
+    <div class="chip"><b>Jaune</b><span>ce soir</span></div>
+    <div class="chip"><b>Piscine</b><span>17:30</span></div>
+  </div>
+  <div style="display:grid;grid-template-columns:268px 1fr 262px;gap:14px;flex:1;min-height:0">
+    <!-- Ambiance -->
+    <div class="card">
+      <p class="sec-h">Ambiance</p>
+      <div class="t" style="flex-direction:row;align-items:center;justify-content:space-between"><div><div class="name">Salon</div><div class="meta">CO₂ 820 · 46 %</div></div><div class="temp">21,4°</div></div>
+      <div class="t" style="flex-direction:row;align-items:center;justify-content:space-between"><div><div class="name">Parents</div><div class="meta">CO₂ 640 · 48 %</div></div><div class="temp">20,8°</div></div>
+      <div class="t" style="flex-direction:row;align-items:center;justify-content:space-between"><div><div class="name">Gaspard</div><div class="meta">CO₂ 710 · 51 %</div></div><div class="temp">21,2°</div></div>
+      <div class="t" style="flex-direction:row;align-items:center;justify-content:space-between"><div><div class="name">Nathan</div><div class="meta">CO₂ 690 · 50 %</div></div><div class="temp">21,0°</div></div>
+      <div class="t" style="border-color:rgba(53,224,216,.35)"><div class="name">Clim étage <span class="st">Arrêt</span></div><div class="row"><div class="btn">−</div><div class="temp-xl grow" style="text-align:center">22°</div><div class="btn">+</div></div></div>
+    </div>
+    <!-- Lumières + Volets -->
+    <div style="display:flex;flex-direction:column;gap:14px;min-height:0">
+      <div class="card">
+        <div class="row"><p class="sec-h grow">Lumières <span class="assume">SUPPOSÉ</span></p></div>
+        <div class="master l"><div><div style="font-weight:700">Toutes les lumières</div><div class="st" style="color:var(--lights)">2 allumées</div></div><div class="btn l-on">Tout éteindre</div></div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">
+          <div class="t lamp-on" style="min-height:58px"><div class="name">Salon <span class="dot on"></span></div><div class="st">Allumée</div></div>
+          <div class="t" style="min-height:58px"><div class="name">Cuisine <span class="dot"></span></div><div class="st">Éteinte</div></div>
+          <div class="t lamp-on" style="min-height:58px"><div class="name">Bureau <span class="dot on"></span></div><div class="st">70 %</div></div>
+          <div class="t" style="min-height:58px"><div class="name">Parents <span class="dot"></span></div><div class="st">Éteinte</div></div>
+          <div class="t" style="min-height:58px"><div class="name">Gaspard <span class="dot"></span></div><div class="st">Éteinte</div></div>
+          <div class="t" style="min-height:58px"><div class="name">Nathan <span class="dot"></span></div><div class="st">Éteinte</div></div>
+        </div>
+      </div>
+      <div class="card" style="flex:1">
+        <div class="row"><p class="sec-h grow">Volets <span class="assume">SUPPOSÉ</span></p></div>
+        <div class="master s"><div><div style="font-weight:700">Tous les volets</div><div class="st" style="color:var(--shut)">4 ouverts</div></div><div class="row"><div class="btn sh">Tout ouvrir</div><div class="btn sh">Tout fermer</div></div></div>
+        <div class="row"><div class="grow"><div class="name" style="font-size:14px;font-weight:600">Salon</div><div class="bar"><i style="width:100%"></i></div></div><div class="btn sh">▼</div><div class="btn">■</div><div class="btn sh">▲</div></div>
+        <div class="row"><div class="grow"><div style="font-size:14px;font-weight:600">Parents</div><div class="bar"><i style="width:60%"></i></div></div><div class="btn sh">▼</div><div class="btn">■</div><div class="btn sh">▲</div></div>
+        <div class="row"><div class="grow"><div style="font-size:14px;font-weight:600">Gaspard</div><div class="bar"><i style="width:100%"></i></div></div><div class="btn sh">▼</div><div class="btn">■</div><div class="btn sh">▲</div></div>
+        <div class="row"><div class="grow"><div style="font-size:14px;font-weight:600">Nathan</div><div class="bar"><i style="width:100%"></i></div></div><div class="btn sh">▼</div><div class="btn">■</div><div class="btn sh">▲</div></div>
+      </div>
+    </div>
+    <!-- Extérieur & maison -->
+    <div class="card">
+      <p class="sec-h">Extérieur</p>
+      <div class="t"><div class="name">📷 Entrée <span class="bat">87 %</span></div><div class="calm">Calme · passage 08:12</div></div>
+      <div class="t"><div class="name">📷 Jardin <span class="bat">92 %</span></div><div class="calm">Calme</div></div>
+      <p class="sec-h" style="margin-top:4px">Maison</p>
+      <div class="t" style="flex-direction:row;justify-content:space-between;align-items:center"><div><div class="name">Aspirateur</div><div class="st">À la base</div></div><span class="bat">100 %</span></div>
+      <div class="t" style="flex-direction:row;justify-content:space-between;align-items:center"><div><div class="name">Tesla</div><div class="st">Débranchée</div></div><b style="font-variant-numeric:tabular-nums">70 %</b></div>
+      <div class="t" style="flex-direction:row;justify-content:space-between;align-items:center"><div><div class="name">Courses</div><div class="st">à acheter</div></div><b>12</b></div>
+    </div>
+  </div>
+</div>
+<p class="note">4 volets tiennent en hauteur (~48 px par ligne). À 6 et plus, il faut regrouper « Étage / RDC ». Les chambres d'enfants voudraient des boutons de 56 px (NFR2), que la carte n'a pas la place d'offrir à 4 lignes. Détail à trancher une fois l'inventaire réel connu.</p>
+<div class="box">
+  <h3>Lecture heuristique</h3>
+  <ul>
+    <li class="pros">+ Passe à l'échelle : ajouter une lumière ou un volet = une tuile dans sa carte, sans toucher au reste.</li>
+    <li class="pros">+ Commandes groupées « Tout éteindre », « Tout fermer » (Nielsen 7), avec l'undo déjà livré en 2.2 (Nielsen 3).</li>
+    <li class="pros">+ Une couleur = un domaine : on trouve « les volets » sans lire (DESIGN.md, Nielsen 4). C'est la structure que le design system décrivait déjà.</li>
+    <li class="cons">− Abandonne le regroupement par étage (TD-8) et les graphes de température sur l'accueil (ils restent dans le détail de pièce).</li>
+    <li class="cons">− « Éteindre chez Gaspard » demande de lire le libellé dans la grille Lumières plutôt que de viser la carte de Gaspard.</li>
+    <li class="cons">− La plus grosse réécriture de l'accueil : la plupart des tuiles passent en version compacte « ligne ».</li>
+  </ul>
+  <p class="note">Score indicatif : <b>8/10</b>. Les deux points perdus : la carte Volets dépend d'un inventaire inconnu, et l'accès « par pièce » est moins direct.</p>
+</div>
+
+<!-- ======================= C ======================= -->
+<h2 class="dir">C · Calme + scènes <span class="tag">la plus épurée</span></h2>
+<p class="why">L'accueil devient un écran de coup d'œil : les températures en grand, une rangée de <b>scènes</b> (« Bonne nuit » = volets fermés + lumières éteintes), puis un dock de domaines qui résument chacun leur état en mots. Un toucher ouvre le détail du domaine (un seul niveau de profondeur). L'écran étant calme, la prise d'écran caméra y ressort naturellement.</p>
+<div class="screen">
+  <div class="top">
+    <div class="clock">14:32<small>jeudi 26 novembre</small></div>
+    <div class="chip"><b>8° ↓</b><span>72 %</span></div>
+    <div class="chip"><b>6,2 kWh</b><span>hier · 1,12 €</span></div>
+    <div class="chip"><b>🐢 1/2</b><span>tortues</span></div>
+    <div class="chip"><b>🪴 ✓</b><span>arrosées</span></div>
+    <div class="chip"><b>Jaune</b><span>ce soir</span></div>
+    <div class="chip"><b>Piscine</b><span>17:30</span></div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(4,1fr) 1.1fr;gap:10px">
+    <div class="t" style="padding:14px"><div class="name">Salon</div><div style="font-size:40px;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums">21,4°</div><div class="meta">CO₂ 820</div></div>
+    <div class="t" style="padding:14px"><div class="name">Parents</div><div style="font-size:40px;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums">20,8°</div><div class="meta">CO₂ 640</div></div>
+    <div class="t" style="padding:14px"><div class="name">Gaspard</div><div style="font-size:40px;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums">21,2°</div><div class="meta">CO₂ 710</div></div>
+    <div class="t" style="padding:14px"><div class="name">Nathan</div><div style="font-size:40px;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums">21,0°</div><div class="meta">CO₂ 690</div></div>
+    <div class="t" style="padding:14px;border-color:rgba(53,224,216,.35)"><div class="name">Clim étage <span class="st">Arrêt</span></div><div class="row"><div class="btn">−</div><div class="temp-xl grow" style="text-align:center">22°</div><div class="btn">+</div></div></div>
+  </div>
+  <p class="sec-h">Scènes <span class="assume">epic 3, à créer dans HA</span></p>
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">
+    <div class="card" style="min-height:72px;flex-direction:row;align-items:center;font-size:17px;font-weight:700">☀️ Bonjour</div>
+    <div class="card" style="min-height:72px;flex-direction:row;align-items:center;font-size:17px;font-weight:700">🍽️ À table</div>
+    <div class="card" style="min-height:72px;flex-direction:row;align-items:center;font-size:17px;font-weight:700">🎬 Film</div>
+    <div class="card" style="min-height:72px;flex-direction:row;align-items:center;font-size:17px;font-weight:700">🌙 Bonne nuit</div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:10px;flex:1">
+    <div class="t" style="border-color:rgba(255,178,62,.45);justify-content:space-between"><div class="name" style="color:var(--lights)">💡 Lumières</div><div style="font-size:20px;font-weight:700">2 allumées</div><div class="st">Salon, Bureau ›</div></div>
+    <div class="t" style="border-color:rgba(74,163,255,.45);justify-content:space-between"><div class="name" style="color:var(--shut)">▤ Volets</div><div style="font-size:20px;font-weight:700">Ouverts</div><div class="st">4 sur 4 ›</div></div>
+    <div class="t" style="justify-content:space-between"><div class="name">📷 Caméras</div><div style="font-size:20px;font-weight:700;color:var(--ok)">Calme</div><div class="st">passage 08:12 ›</div></div>
+    <div class="t" style="border-color:rgba(160,107,255,.45);justify-content:space-between"><div class="name" style="color:var(--vac)">Aspirateur</div><div style="font-size:20px;font-weight:700">À la base</div><div class="st">100 % ›</div></div>
+    <div class="t" style="justify-content:space-between"><div class="name">Tesla</div><div style="font-size:20px;font-weight:700">70 %</div><div class="st">Débranchée ›</div></div>
+    <div class="t" style="justify-content:space-between"><div class="name">Courses</div><div style="font-size:20px;font-weight:700">12</div><div class="st">articles ›</div></div>
+  </div>
+</div>
+<div class="box">
+  <h3>Lecture heuristique</h3>
+  <ul>
+    <li class="pros">+ Le plus lisible à 1 m : 4 températures, 4 scènes, 6 états en mots (Nielsen 8, Krug « moitié des mots »).</li>
+    <li class="pros">+ Les scènes couvrent le geste le plus fréquent, « on ferme tout le soir », en un seul toucher (Nielsen 7).</li>
+    <li class="pros">+ Passe à l'échelle indéfiniment : la complexité vit dans les pages de domaine.</li>
+    <li class="cons">− Allumer une lumière précise = 2 touchers au lieu d'1. Pour Gaspard (3 ans), « Lumières › ma chambre » est une navigation, pas un geste.</li>
+    <li class="cons">− Dépend de l'epic 3 (scènes) et de scènes HA qui n'existent pas encore. Sans elles, la rangée centrale est vide.</li>
+    <li class="cons">− Résumer « 2 allumées » cache lesquelles : on passe de la reconnaissance au rappel (Nielsen 6), en partie compensé par la ligne « Salon, Bureau ».</li>
+  </ul>
+  <p class="note">Score indicatif : <b>7/10</b>. Profondeur pour les enfants et dépendance aux scènes.</p>
+</div>
+
+<!-- ======================= TAKEOVER ======================= -->
+<h2 class="dir">Commun aux trois · prise d'écran sur détection</h2>
+<p class="why">Ta demande : quand une caméra détecte, elle passe en plein écran. Voici le comportement proposé, puis le bandeau de repli quand quelqu'un est déjà en train d'utiliser l'écran.</p>
+<div class="screen" style="padding:0">
+  <div class="video"></div>
+  <div class="ovl-top">
+    <div class="live"><span class="dot al"></span> En direct</div>
+    <div class="glass" style="font-weight:700;font-size:16px">Entrée · Personne détectée à 14:32</div>
+    <div class="grow"></div>
+    <div class="glass" style="font-size:13px">Jardin : calme</div>
+  </div>
+  <div class="ovl-bot">
+    <div class="glass grow">
+      <div style="font-size:13px;color:#d8dcea">Retour à l'accueil dans 18 s, 30 s après la fin de la détection</div>
+      <div class="count"><i></i></div>
+    </div>
+    <div class="btn prim glass" style="min-width:150px;opacity:.55">↺ Revoir le passage</div>
+    <div class="btn prim glass" style="min-width:150px">✕ Fermer</div>
+  </div>
+</div>
+<p class="note">« Revoir le passage » est grisé : il demande l'accès aux enregistrements Reolink via HA, ce qui relève de la story 4.3 (historique). Dans un premier temps, la prise d'écran montre le <b>direct</b>. Comme la caméra est déjà réveillée par sa détection, ce direct ne coûte presque rien en batterie.</p>
+
+<div class="screen" style="margin-top:28px">
+  <div class="banner"><span class="dot al"></span><b>Personne à l'Entrée</b><span style="color:#d8dcea">14:32</span><div class="btn" style="min-height:44px">Voir</div><div class="btn" style="min-height:44px">✕</div></div>
+  <div class="top" style="opacity:.35">
+    <div class="clock">14:32<small>jeudi 26 novembre</small></div>
+  </div>
+  <div style="flex:1;border-radius:20px;border:1px dashed rgba(255,255,255,.15);display:flex;align-items:center;justify-content:center;color:var(--muted)">… l'accueil (A, B ou C) reste utilisable : quelqu'un vient de toucher l'écran</div>
+</div>
+
+<div class="box">
+  <h3>Règles proposées (à valider)</h3>
+  <table>
+    <tr><th>Règle</th><th>Proposition</th><th>Pourquoi</th></tr>
+    <tr><td>Déclencheur</td><td><code>binary_sensor.&lt;caméra&gt;_personne</code> seulement, jamais <code>_mouvement</code> ni <code>_animal</code></td><td>Les chats, le vent dans les arbres, les phares : un plein écran à chaque fois, et plus personne ne le regarde au bout d'une semaine. Le déclencheur perd sa valeur (Hook Model : un trigger externe doit rester rare pour rester pertinent).</td></tr>
+    <tr><td>Écran en cours d'usage</td><td>Toucher dans les 15 dernières secondes → <b>bandeau</b> « Personne à l'Entrée · Voir », pas de plein écran</td><td>Ne jamais arracher l'écran à quelqu'un qui règle la clim (Nielsen 3, contrôle de l'utilisateur).</td></tr>
+    <tr><td>Durée</td><td>Retour automatique 30 s après la fin de la détection, compte à rebours visible, « Fermer » en 56 px</td><td>Un kiosque n'a personne pour le refermer. Le compte à rebours montre l'état (Nielsen 1).</td></tr>
+    <tr><td>Deux caméras</td><td>La plus récente prend l'écran, l'autre apparaît en pastille cliquable « Jardin : personne »</td><td>On ne coupe pas l'écran en deux vignettes trop petites pour reconnaître quelqu'un.</td></tr>
+    <tr><td>Anti-rafale</td><td>Après un « Fermer », plus de plein écran pour cette caméra pendant 2 min (bandeau seulement)</td><td>Le livreur qui fait les cent pas ne relance pas 5 prises d'écran.</td></tr>
+    <tr><td>Batterie</td><td>Direct pendant la prise d'écran uniquement</td><td>La détection a déjà réveillé la caméra : le coût marginal est faible, contrairement au direct « à froid » de la 4.2.</td></tr>
+    <tr><td>Écran en veille</td><td>Hors de portée d'une page web : elle ne peut pas rallumer l'iPad <span class="assume">À VÉRIFIER</span></td><td>La prise d'écran n'existe que si l'écran reste allumé (Accès guidé + verrouillage automatique « Jamais »).</td></tr>
+  </table>
+</div>
+
+<div class="box">
+  <h3>Comparatif</h3>
+  <table>
+    <tr><th></th><th>A · Pièce d'abord</th><th>B · Par domaine</th><th>C · Calme + scènes</th></tr>
+    <tr><td>Allumer chez Gaspard</td><td>1 toucher, sur sa carte</td><td>1 toucher, grille Lumières</td><td>2 touchers</td></tr>
+    <tr><td>Tout fermer le soir</td><td>Impossible en 1 geste</td><td>1 toucher + undo</td><td>1 toucher (scène)</td></tr>
+    <tr><td>Passage à l'échelle</td><td>Faible (RDC saturé à 6)</td><td>Bon (une tuile par appareil)</td><td>Illimité</td></tr>
+    <tr><td>Coup d'œil à 1 m</td><td>Dense</td><td>Moyen</td><td>Excellent</td></tr>
+    <tr><td>Dépendances</td><td>Aucune</td><td>Inventaire volets/lumières</td><td>Epic 3 (scènes) + scènes HA</td></tr>
+    <tr><td>Coût de réécriture</td><td>Faible</td><td>Élevé</td><td>Élevé</td></tr>
+    <tr><td>Score indicatif</td><td>6/10</td><td><b>8/10</b></td><td>7/10</td></tr>
+  </table>
+</div>
+</div>
+</body>
+</html>
