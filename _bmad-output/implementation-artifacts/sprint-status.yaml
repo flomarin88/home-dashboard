@@ -42,7 +42,8 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-07-13
-last_updated: 2026-10-03
+last_updated: 2026-11-26
+# v2l (2026-11-26): epic-4 démarré — story 4.2 (Page Caméras, vue live) contextualisée via create-story, sur demande directe de Florian. Caméras réelles = Reolink sur batterie via Home Hub Mini (camera.entree_fluide, camera.jardin_fluide), PAS Arlo comme l'écrivent FR8/AD-2 — correction d'epics.md reportée (D4, fichier porteur de changements 12.1 non commités). Décisions : live à la demande (aperçu unique, direct au toucher, arrêt auto 60 s/veille/sortie), tuile accueil sans image, 4.3 et détections hors périmètre. useCamera (@hakit) rend le helper src/media/ (exception AD-2) inutile.
 # v2k (2026-10-03): epic-12 (Tesla — état et préconditionnement) ajouté et démarré, sur demande directe de Florian (create-story, propositions UX validées en séance ; pas de sprint-change-proposal séparé, décision Florian). 52 entity_id réels Tesla Fleet relevés. Décisions : placement B (5ᵉ colonne RDC, UX-DR32), gestes irréversibles exclus par construction (FR-T5), TeslaMate hors HA donc hors périmètre. AD-19 (voiture endormie ≠ obsolète ; commande à réveil) — numéroté après AD-18 qui vit sur feat/11-1. Story 12.1 (lecture) contextualisée ; Task 0 = observer le sommeil de la voiture.
 # v2j (2026-09-27): story 9.5 (Électricité — naviguer dans le passé et vue mensuelle) contextualisée via create-story, sur demande directe de Florian. Étend 9.4 sans changer source/seam/coût : fenêtres explicites + period month (recorder.get_statistics), navigation moule /agenda (UX-DR31), comparaison « à date » par fenêtres tronquées calculées par HA (AD-17 précisé). Rouvre l'option « cumuls mois / comparaisons » écartée le 2026-07-23. Dépend de 9.4 done pour la preuve device ; codable avant. Task 0 : profondeur des statistiques linky (1 an d'import, coûts recalculés à la remise à zéro), purge_keep_days.
 # EPIC 1 (Fondation) DONE — stories 1.1-1.6 done (2026-07-15). Epic-1 retrospective optional. Next: epic-2 (pilotage).
@@ -115,9 +116,9 @@ development_status:
   epic-3-retrospective: optional
 
   # Epic 4 — Sécurité & caméras
-  epic-4: backlog
+  epic-4: in-progress  # démarré 2026-11-26 — 4.2 contextualisée (create-story) ; caméras Reolink sur batterie (pas Arlo)
   4-1-armer-desarmer: backlog
-  4-2-page-cameras-vue-live: backlog
+  4-2-page-cameras-vue-live: ready-for-dev  # story contextualisée 2026-11-26 ; live à la demande (batterie), tuile accueil sans image, useCamera (@hakit) sans src/media/ ; Task 0 = types de flux + réveil batterie
   4-3-page-cameras-historique: backlog
   epic-4-retrospective: optional
 
