@@ -7,6 +7,7 @@ Maquettes :
 - [`inputs/mock-accueil-3-propositions.html`](inputs/mock-accueil-3-propositions.html) : A « pièce d'abord », B « par domaine », C « calme + scènes », et la prise d'écran caméra commune aux trois.
 - [`inputs/mock-accueil-b-v2.html`](inputs/mock-accueil-b-v2.html) : B affinée, avec ambiance à tendance, carte Tesla détaillée, icônes et barre sans plantes.
 - [`inputs/mock-accueil-v3-et-details.html`](inputs/mock-accueil-v3-et-details.html) : accueil v3 (scènes et automatisations au centre) et les pages de détail Lumières, Volets, Pièce, Tesla, Caméras, Scènes & automatisations.
+- [`inputs/mock-details-meteo-elec-agenda.html`](inputs/mock-details-meteo-elec-agenda.html) : pages Météo extérieure (min/max, barres min→max), Électricité (camembert heures creuses/pleines) et Agenda (sans couleur par calendrier, filtres par nom), avec les fonctions déjà livrées conservées.
 
 Ce delta **ne modifie pas encore** `DESIGN.md`, `EXPERIENCE.md` ni `epics.md`. Il consigne les décisions qui serviront à les amender, par correct-course ou create-story.
 
@@ -23,6 +24,7 @@ Ce delta **ne modifie pas encore** `DESIGN.md`, `EXPERIENCE.md` ni `epics.md`. I
 | 7 | **Icônes au trait** à la place des emojis | SVG inline en `currentColor`, comme dans le code. Chaque icône garde son libellé : pas d'icône seule. |
 | 8 | **Inventaire** : Bureau, Salon, Salle à manger, Cuisine, Parents, Gaspard, Nathan | 7 pièces. ASSUMPTION : la liste vaut pour les lumières **et** les volets, à confirmer. HA n'expose aujourd'hui qu'une lumière (`light.bureau_elgato`) et aucun volet (`cover.*`). |
 | 9 | **Colonne centrale = scènes et automatisations complexes** | Lumières et volets quittent la colonne centrale. Sur l'accueil, ils deviennent deux tuiles de résumé (« 2 allumées · Tout éteindre », « 7 ouverts · Tout fermer ») qui ouvrent chacune leur page de détail. Cela résout le problème des 7 lumières + 7 volets. Les automatisations se suspendent ou se réactivent depuis le kiosque ; on ne les modifie que dans HA. |
+| 10 | **Camembert heures creuses / pleines** sur la page Électricité | Part en kWh et en coût de chaque période, sur le jour ou le mois affiché. Calculé à partir des barres horaires déjà réparties par période (9.4). Couleurs `tariff-*` existantes, avec étiquettes directes. |
 
 ## Ouvert
 
