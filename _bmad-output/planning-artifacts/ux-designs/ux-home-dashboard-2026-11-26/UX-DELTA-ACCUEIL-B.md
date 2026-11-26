@@ -6,6 +6,7 @@ Maquettes :
 
 - [`inputs/mock-accueil-3-propositions.html`](inputs/mock-accueil-3-propositions.html) : A « pièce d'abord », B « par domaine », C « calme + scènes », et la prise d'écran caméra commune aux trois.
 - [`inputs/mock-accueil-b-v2.html`](inputs/mock-accueil-b-v2.html) : B affinée, avec ambiance à tendance, carte Tesla détaillée, icônes et barre sans plantes.
+- [`inputs/mock-accueil-v3-et-details.html`](inputs/mock-accueil-v3-et-details.html) : accueil v3 (scènes et automatisations au centre) et les pages de détail Lumières, Volets, Pièce, Tesla, Caméras, Scènes & automatisations.
 
 Ce delta **ne modifie pas encore** `DESIGN.md`, `EXPERIENCE.md` ni `epics.md`. Il consigne les décisions qui serviront à les amender, par correct-course ou create-story.
 
@@ -21,14 +22,11 @@ Ce delta **ne modifie pas encore** `DESIGN.md`, `EXPERIENCE.md` ni `epics.md`. I
 | 6 | **Plantes retirées de la barre supérieure** | Seule la puce `PlantTile` quitte la barre. La fonction d'arrosage (story 7.1, compteur HA) n'est pas supprimée. Il reste 5 puces. |
 | 7 | **Icônes au trait** à la place des emojis | SVG inline en `currentColor`, comme dans le code. Chaque icône garde son libellé : pas d'icône seule. |
 | 8 | **Inventaire** : Bureau, Salon, Salle à manger, Cuisine, Parents, Gaspard, Nathan | 7 pièces. ASSUMPTION : la liste vaut pour les lumières **et** les volets, à confirmer. HA n'expose aujourd'hui qu'une lumière (`light.bureau_elgato`) et aucun volet (`cover.*`). |
+| 9 | **Colonne centrale = scènes et automatisations complexes** | Lumières et volets quittent la colonne centrale. Sur l'accueil, ils deviennent deux tuiles de résumé (« 2 allumées · Tout éteindre », « 7 ouverts · Tout fermer ») qui ouvrent chacune leur page de détail. Cela résout le problème des 7 lumières + 7 volets. Les automatisations se suspendent ou se réactivent depuis le kiosque ; on ne les modifie que dans HA. |
 
 ## Ouvert
 
-- **7 lumières + 7 volets ne tiennent pas dans la colonne centrale de la v2.** Elle a été dessinée pour 6 lumières et 4 volets. Pistes pour la v3 :
-  - lumières en grille 3×3, avec la commande « Toutes » dans la grille ;
-  - volets regroupés **RDC / Étage**, chaque groupe ayant sa commande ;
-  - ou volets sur 2 colonnes à ▼■▲, au plancher de 48 px.
-  Les boutons de 56 px pour les chambres d'enfants (NFR2) sont à arbitrer.
+- **Contenu réel des scènes et automatisations**, et **capacités du matériel** (intensité, teinte, position, lamelles, sièges) : la v3 les suppose.
 - **Prise d'écran sur détection.** Règles proposées, pas encore validées :
   - déclencheur `_personne` seulement ;
   - bandeau plutôt que plein écran si l'écran a été touché il y a moins de 15 s ;

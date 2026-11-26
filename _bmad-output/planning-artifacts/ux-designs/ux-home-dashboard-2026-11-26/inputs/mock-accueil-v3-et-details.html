@@ -1,0 +1,412 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accueil v3 et pages de détail</title><style>
+:root{
+  --ground: linear-gradient(135deg,#1a1140 0%,#122a3a 55%,#251034 100%);
+  --card:rgba(255,255,255,.06); --card-b:rgba(255,255,255,.12);
+  --tile:rgba(255,255,255,.04); --tile-b:rgba(255,255,255,.10);
+  --text:#f2f4fa; --muted:#aab3c8;
+  --lights:#ffb23e; --shut:#4aa3ff; --clim:#35e0d8; --vac:#a06bff;
+  --ok:#38d17a; --alert:#ff5d5d; --stale:#5b6172;
+  /* NOUVEAUX tokens proposés : échelle « température vs consigne ». Ni bleu volets, ni cyan clim. */
+  --t-warm:#ff9a62; --t-hot:#ff5d5d; --t-cool:#9db7ff; --t-in:#f2f4fa;
+  --pg:#0a0c10; --pg-panel:#12151c; --pg-line:#262b36; --pg-muted:#8b93a3;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--pg);color:#e6e9ef;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;line-height:1.4}
+.page{max-width:1120px;margin:0 auto;padding:32px 24px 80px}
+h1{font-size:26px;margin:0 0 6px;letter-spacing:-.02em}
+h2{font-size:19px;margin:48px 0 8px}
+.lead{color:var(--pg-muted);margin:0 0 24px;max-width:880px}
+.note{font-size:13px;color:var(--pg-muted);margin:10px 0 0;max-width:980px}
+.assume{display:inline-block;font-size:11px;font-weight:700;color:#ffcf7a;background:#3a2a10;border-radius:6px;padding:1px 6px;margin-left:6px;letter-spacing:0;text-transform:none}
+
+.screen{width:1024px;height:748px;background:var(--ground);border-radius:18px;padding:24px;color:var(--text);
+  display:flex;flex-direction:column;gap:14px;overflow:hidden;position:relative;box-shadow:0 0 0 10px #0d0f14,0 0 0 12px #2a2e38,0 24px 60px rgba(0,0,0,.6)}
+.screen *{min-width:0}
+.top{display:flex;align-items:center;gap:8px;height:56px;flex:0 0 auto}
+.clock{font-size:34px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-right:auto;line-height:1}
+.clock small{display:block;font-size:12px;color:var(--muted);font-weight:500;letter-spacing:0;margin-top:3px}
+.chip{min-height:52px;padding:6px 11px;border-radius:20px;background:var(--card);border:1px solid var(--card-b);font-size:12px;display:flex;flex-direction:column;justify-content:center;white-space:nowrap}
+.chip b{font-size:15px;font-variant-numeric:tabular-nums}
+.chip span{color:var(--muted);font-size:11px}
+.sec-h{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0;display:flex;align-items:center;gap:6px}
+.card{background:var(--card);border:1px solid var(--card-b);border-radius:20px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.t{background:var(--tile);border:1px solid var(--tile-b);border-radius:14px;padding:8px 10px;display:flex;flex-direction:column;gap:4px}
+.name{font-size:14px;font-weight:600;display:flex;align-items:center;gap:6px}
+.i{flex:0 0 auto;vertical-align:-3px}
+.chip .ci{display:flex;align-items:center;gap:5px}
+.st{font-size:12px;color:var(--muted)}
+.num{font-variant-numeric:tabular-nums}
+.btn{min-height:48px;min-width:48px;border-radius:9px;border:1px solid var(--tile-b);background:var(--tile);color:var(--text);font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 10px}
+.btn.sh{border-color:rgba(74,163,255,.45);background:rgba(74,163,255,.12)}
+.btn.l-on{background:rgba(255,178,62,.16);border-color:rgba(255,178,62,.45);color:var(--lights)}
+.btn.cl{border-color:rgba(53,224,216,.45);background:rgba(53,224,216,.10)}
+.btn.cl-go{border-color:rgba(53,224,216,.7);background:rgba(53,224,216,.22);color:#dffcfa}
+.lamp-on{background:rgba(255,178,62,.16)!important;border-color:rgba(255,178,62,.45)!important;box-shadow:0 0 20px rgba(255,178,62,.15)}
+.lamp-on .st{color:var(--lights)}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;background:var(--muted)}
+.dot.on{background:var(--lights);box-shadow:0 0 8px var(--lights)} .dot.ok{background:var(--ok)}
+.bar{height:5px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--shut)}
+.master{border-radius:14px;padding:8px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.master.l{background:rgba(255,178,62,.12);border:1px solid rgba(255,178,62,.35)}
+.master.s{background:rgba(74,163,255,.10);border:1px solid rgba(74,163,255,.35)}
+.row{display:flex;align-items:center;gap:8px}
+.grow{flex:1}
+.bat{font-size:11px;color:var(--ok)}
+
+/* Ambiance : ligne de pièce */
+.room{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;column-gap:8px;row-gap:2px;align-items:center;
+  background:var(--tile);border:1px solid var(--tile-b);border-radius:14px;padding:8px 10px}
+.room .tv{font-size:26px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:4px;justify-self:end}
+.arrow{font-size:16px;font-weight:700;width:18px;text-align:center}
+.vs{font-size:11px;font-weight:600;justify-self:end;font-variant-numeric:tabular-nums}
+.co2{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;border-radius:999px;padding:1px 8px;border:1px solid;font-variant-numeric:tabular-nums}
+.co2.ok{color:var(--ok);border-color:rgba(56,209,122,.4);background:rgba(56,209,122,.08)}
+.co2.warn{color:var(--lights);border-color:rgba(255,178,62,.45);background:rgba(255,178,62,.10)}
+.co2.alert{color:var(--alert);border-color:rgba(255,93,93,.5);background:rgba(255,93,93,.10)}
+.warm{color:var(--t-warm)} .hot{color:var(--t-hot)} .cool{color:var(--t-cool)} .in{color:var(--t-in)}
+
+/* Tesla */
+.tesla-bat{position:relative;height:12px;border-radius:6px;background:rgba(255,255,255,.12);overflow:visible}
+.tesla-bat i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--ok)}
+.tesla-bat .lim{position:absolute;top:-4px;bottom:-4px;width:2px;background:#fff;opacity:.8}
+.kv{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.kv b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+
+table{border-collapse:collapse;width:100%;font-size:13px;margin-top:12px}
+th,td{border-bottom:1px solid var(--pg-line);padding:7px 8px;text-align:left;vertical-align:top}
+th{color:var(--pg-muted);font-weight:600}
+.box{background:var(--pg-panel);border:1px solid var(--pg-line);border-radius:12px;padding:16px 18px;margin-top:16px;font-size:14px}
+.box h3{margin:0 0 6px;font-size:15px}
+.box ul{margin:6px 0 0;padding-left:18px}.box li{margin:3px 0}
+.states{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px}
+.state{width:300px;background:var(--ground);border-radius:16px;padding:12px;color:var(--text)}
+.state .cap{font-size:12px;color:var(--pg-muted);margin:8px 2px 0}
+
+.scene{min-height:76px;border-radius:20px;background:var(--card);border:1px solid var(--card-b);display:flex;align-items:center;gap:10px;padding:0 14px;font-size:16px;font-weight:700}
+.scene .i{color:var(--muted)}
+.pill{border-radius:999px;padding:0 12px;min-height:44px;display:inline-flex;align-items:center;font-size:13px;font-weight:700;border:1px solid}
+.pill.on{color:var(--ok);border-color:rgba(56,209,122,.5);background:rgba(56,209,122,.10)}
+.pill.off{color:var(--muted);border-color:var(--tile-b);background:var(--tile)}
+.auto{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:14px;background:var(--tile);border:1px solid var(--tile-b)}
+.auto .tt{font-size:14px;font-weight:600}
+.lvl{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.lvl .btn{min-width:0;padding:0;font-size:13px}
+.lvl .btn.sel{background:rgba(255,178,62,.18);border-color:rgba(255,178,62,.55);color:var(--lights)}
+.big-toggle{min-height:56px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;font-size:15px;border:1px solid var(--tile-b);background:var(--tile)}
+.big-toggle.on{background:rgba(255,178,62,.18);border-color:rgba(255,178,62,.55);color:var(--lights);box-shadow:0 0 20px rgba(255,178,62,.15)}
+.floor{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0}
+.chart{position:relative;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid var(--tile-b);overflow:hidden}
+.cam{position:relative;border-radius:14px;overflow:hidden;aspect-ratio:16/9;
+  background:linear-gradient(180deg,#3d4a55 0%,#56636b 48%,#2f3a2e 49%,#22301f 100%)}
+.cam .lbl{position:absolute;left:10px;bottom:10px;font-size:12px;background:rgba(10,12,20,.6);border-radius:8px;padding:3px 8px}
+.seg{display:grid;gap:6px}
+.seg .btn{min-width:0;padding:0 4px;font-size:13px}
+.seg .btn.sel{background:rgba(53,224,216,.18);border-color:rgba(53,224,216,.6);color:#dffcfa}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<g id="sw" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></g>
+</defs>
+<symbol id="i-weather" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v2M4.9 4.9l1.4 1.4M2 12h2M19.1 4.9l-1.4 1.4"/><path d="M8.5 9.5a4 4 0 0 1 7.3 1.2"/><path d="M17.5 21H9a4 4 0 1 1 .9-7.9 5 5 0 0 1 9.6 1.9A3 3 0 0 1 17.5 21z"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
+<symbol id="i-turtle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15h14a5 5 0 0 0-10 0"/><path d="M17 15h2a2 2 0 1 0 0-4h-1.5"/><path d="M6 15v3M14 15v3"/><path d="M10 10.5 12 15"/></symbol>
+<symbol id="i-bin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+<symbol id="i-cal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+<symbol id="i-bulb" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></symbol>
+<symbol id="i-shutter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M4 8h16M4 12h16M4 16h16"/></symbol>
+<symbol id="i-camera" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="14" height="10" rx="2"/><path d="m16 11 6-3v8l-6-3"/></symbol>
+<symbol id="i-car" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17H3v-5l2-5h14l2 5v5h-2"/><path d="M3 12h18"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/></symbol>
+<symbol id="i-snow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M4 6l16 12M20 6 4 18"/><path d="m9 3 3 2 3-2M9 21l3-2 3 2"/></symbol>
+<symbol id="i-plug" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-12 0z"/><path d="M12 17v5"/></symbol>
+<symbol id="i-vacuum" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-cart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.5 11h11L21 7H6.2"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></symbol>
+<symbol id="i-bed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18V6M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="2"/></symbol>
+<symbol id="i-sofa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11V8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3"/><path d="M3 13a2 2 0 0 1 4 0v1h10v-1a2 2 0 0 1 4 0v5H3z"/><path d="M5 18v2M19 18v2"/></symbol>
+<symbol id="i-thermo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/></symbol>
+<symbol id="i-retry" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></symbol>
+<symbol id="i-stop" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+<symbol id="i-scene" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></symbol>
+<symbol id="i-auto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
+<symbol id="i-plate" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><path d="M3 3v7M5 3v7M4 10v11M21 3c-2 1-2 5-2 7h2v11"/></symbol>
+<symbol id="i-film" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></symbol>
+<symbol id="i-door" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6v18h8"/><path d="M14 3l5 2v16l-5 0z"/><circle cx="16" cy="12" r=".6" fill="currentColor"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></symbol>
+<symbol id="i-plane" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 13.5 3 11l1.5-2 7.5 1L16 4.5a1.5 1.5 0 0 1 2.5 2L14 11l1 7.5-2 1.5-2.5-7.5"/></symbol>
+<symbol id="i-seat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h4l1 9h5l1 5H8z"/><path d="M8 17v4M17 17v4"/></symbol>
+</svg>
+<div class="page">
+<h1>Accueil v3 et pages de détail</h1>
+<p class="lead">La colonne centrale de l'accueil accueille désormais les <b>scènes</b> et les <b>automatisations complexes</b>. Lumières et volets passent sur l'accueil en tuiles de résumé, avec leur commande groupée, et chacun a sa page. Une maquette par page de détail ouverte depuis l'accueil. Les pages déjà livrées (Aspirateur, Courses, Clim, Météo, Électricité, Agenda) ne sont pas remaquettées. Scènes, automatisations, lumières et volets : contenu <span class="assume">SUPPOSÉ</span>.</p>
+
+<h2>Accueil v3</h2>
+<p class="note" style="margin:0 0 12px;color:#b6bdcb">Colonne centrale = scènes (un toucher, avec l'undo de la 2.2) + automatisations (état en mots, prochaine exécution, Active/Suspendue). Lumières et volets passent en tuiles de résumé à gauche, sous l'Ambiance : le geste le plus fréquent (« tout éteindre », « tout fermer ») reste à un toucher, le détail à deux.</p>
+<div class="screen">
+  <div class="top">
+    <div class="clock">14:32<small>jeudi 26 novembre</small></div>
+    <div class="chip"><b class="ci"><svg class="i" width="18" height="18"><use href="#i-weather"/></svg>8° ↓</b><span>72 %</span></div>
+    <div class="chip"><b class="ci"><svg class="i" width="16" height="16"><use href="#i-bolt"/></svg>6,2 kWh</b><span>hier · 1,12 €</span></div>
+    <div class="chip"><b class="ci"><svg class="i" width="18" height="18"><use href="#i-turtle"/></svg>1/2</b><span>tortues</span></div>
+    <div class="chip"><b class="ci"><svg class="i" width="16" height="16" style="color:#ffd24a"><use href="#i-bin"/></svg>Jaune</b><span>ce soir</span></div>
+    <div class="chip"><b class="ci"><svg class="i" width="16" height="16"><use href="#i-cal"/></svg>Piscine</b><span>17:30</span></div>
+  </div>
+  <div style="display:grid;grid-template-columns:312px 1fr 292px;gap:14px;flex:1;min-height:0">
+  <div style="display:flex;flex-direction:column;gap:14px;min-height:0">
+    <div class="card">
+      <p class="sec-h"><svg class="i" width="14" height="14"><use href="#i-thermo"/></svg>Ambiance</p>
+      <div class="t" style="border-color:rgba(53,224,216,.35);flex-direction:row;align-items:center;gap:8px"><div class="grow"><div class="name"><svg class="i" width="15" height="15" style="color:var(--clim)"><use href="#i-snow"/></svg>Clim</div><div class="st">Étage · arrêt</div></div><div class="btn cl">−</div><div class="num" style="font-size:30px;font-weight:600;color:var(--clim)">22°</div><div class="btn cl">+</div></div>
+      <div class="room"><div><div class="name"><svg class="i" width="15" height="15" style="color:var(--muted)"><use href="#i-bed"/></svg>Parents</div><span class="co2 ok">CO₂ 640 →</span></div><div class="tv in">22,2°<span class="arrow" style="color:var(--muted)">→</span></div><div class="st">48 %</div><div class="vs in">≈ consigne</div></div>
+      <div class="room"><div><div class="name"><svg class="i" width="15" height="15" style="color:var(--muted)"><use href="#i-bed"/></svg>Gaspard</div><span class="co2 warn">CO₂ 1 240 ↑</span></div><div class="tv warm">23,6°<span class="arrow">↑</span></div><div class="st">51 %</div><div class="vs warm">+1,6° / clim</div></div>
+      <div class="room"><div><div class="name"><svg class="i" width="15" height="15" style="color:var(--muted)"><use href="#i-bed"/></svg>Nathan</div><span class="co2 ok">CO₂ 690 ↓</span></div><div class="tv cool">20,4°<span class="arrow">↓</span></div><div class="st">50 %</div><div class="vs cool">−1,6° / clim</div></div>
+      <div class="room"><div><div class="name"><svg class="i" width="15" height="15" style="color:var(--muted)"><use href="#i-sofa"/></svg>Salon</div><span class="co2 ok">CO₂ 820 ↑</span></div><div class="tv warm">21,4°<span class="arrow">↑</span></div><div class="st">46 %</div><div class="vs warm">+1,4° / obj. 20°</div></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:1">
+      <div class="t" style="border-color:rgba(255,178,62,.45);justify-content:space-between"><div class="name" style="color:var(--lights)"><svg class="i" width="16" height="16"><use href="#i-bulb"/></svg>Lumières ›</div><div style="font-size:15px;font-weight:700">2 allumées</div><div class="btn l-on" style="min-height:44px">Tout éteindre</div></div>
+      <div class="t" style="border-color:rgba(74,163,255,.45);justify-content:space-between"><div class="name" style="color:var(--shut)"><svg class="i" width="16" height="16"><use href="#i-shutter"/></svg>Volets ›</div><div style="font-size:15px;font-weight:700">7 ouverts</div><div class="btn sh" style="min-height:44px">Tout fermer</div></div>
+    </div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:14px;min-height:0">
+    <div class="card">
+      <p class="sec-h"><svg class="i" width="14" height="14"><use href="#i-scene"/></svg>Scènes <span class="assume">SUPPOSÉ</span></p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div class="scene"><svg class="i" width="22" height="22" style="color:#ffd24a"><use href="#i-sun"/></svg>Bonjour</div>
+        <div class="scene"><svg class="i" width="22" height="22"><use href="#i-plate"/></svg>À table</div>
+        <div class="scene"><svg class="i" width="22" height="22"><use href="#i-film"/></svg>Film</div>
+        <div class="scene"><svg class="i" width="22" height="22" style="color:#b9a6ff"><use href="#i-moon"/></svg>Bonne nuit</div>
+        <div class="scene"><svg class="i" width="22" height="22"><use href="#i-door"/></svg>Je pars</div>
+        <div class="scene"><svg class="i" width="22" height="22"><use href="#i-home"/></svg>Je rentre</div>
+      </div>
+    </div>
+    <div class="card" style="flex:1">
+      <div class="row"><p class="sec-h grow"><svg class="i" width="14" height="14"><use href="#i-auto"/></svg>Automatisations <span class="assume">SUPPOSÉ</span></p><span class="st">Tout voir ›</span></div>
+      <div class="auto"><svg class="i" width="18" height="18" style="color:var(--shut)"><use href="#i-moon"/></svg><div class="grow"><div class="tt">Volets au coucher du soleil</div><div class="st">Prochaine : 17:12</div></div><div class="pill on">Active</div></div>
+      <div class="auto"><svg class="i" width="18" height="18" style="color:#ffd24a"><use href="#i-sun"/></svg><div class="grow"><div class="tt">Réveil des enfants</div><div class="st">Demain 7:15 · volets + lumière douce</div></div><div class="pill on">Active</div></div>
+      <div class="auto"><svg class="i" width="18" height="18"><use href="#i-plane"/></svg><div class="grow"><div class="tt">Mode vacances</div><div class="st">Simulation de présence</div></div><div class="pill off">Suspendue</div></div>
+    </div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:14px;min-height:0">
+    <div class="card">
+      <div class="row"><p class="sec-h grow"><svg class="i" width="15" height="15"><use href="#i-car"/></svg>Tesla ›</p><span class="st"><span class="dot ok"></span> En ligne</span></div>
+      <div class="row" style="align-items:baseline"><div class="num" style="font-size:30px;font-weight:600">70 %</div><div class="st grow">347 km</div><div style="font-size:13px;font-weight:600;color:var(--ok);display:inline-flex;gap:4px;align-items:center"><svg class="i" width="15" height="15"><use href="#i-plug"/></svg>En charge</div></div>
+      <div class="tesla-bat"><i style="width:70%"></i><span class="lim" style="left:80%"></span></div>
+      <div class="kv"><span>Pleine à <b>06:10</b> · lim. <b>80&nbsp;%</b></span><span><b>7,2&nbsp;kW</b></span></div>
+      <div style="height:1px;background:var(--tile-b)"></div>
+      <div class="row"><div class="grow"><div class="name"><svg class="i" width="14" height="14" style="color:var(--muted)"><use href="#i-thermo"/></svg>Habitacle</div><div class="st">24,9° · ext. 8°</div></div><div class="btn cl">−</div><div class="num" style="font-size:24px;font-weight:600;color:var(--clim)">21°</div><div class="btn cl">+</div></div>
+      <div class="btn cl-go" style="min-height:52px"><svg class="i" width="18" height="18"><use href="#i-snow"/></svg>Lancer la clim à 21°</div>
+    </div>
+    <div class="card">
+      <p class="sec-h"><svg class="i" width="14" height="14"><use href="#i-camera"/></svg>Extérieur ›</p>
+      <div class="row" style="font-size:13px"><b class="grow" style="display:flex;gap:6px;align-items:center"><svg class="i" width="16" height="16" style="color:var(--muted)"><use href="#i-camera"/></svg>Entrée</b><span style="color:var(--ok);font-size:12px">Calme · 08:12</span><span class="bat">87 %</span></div>
+      <div class="row" style="font-size:13px"><b class="grow" style="display:flex;gap:6px;align-items:center"><svg class="i" width="16" height="16" style="color:var(--muted)"><use href="#i-camera"/></svg>Jardin</b><span style="color:var(--ok);font-size:12px">Calme</span><span class="bat">92 %</span></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:1">
+      <div class="t" style="border-color:rgba(160,107,255,.4);justify-content:center"><div class="name" style="color:var(--vac)"><svg class="i" width="16" height="16"><use href="#i-vacuum"/></svg>Aspirateur</div><div class="st">À la base · 100 %</div></div>
+      <div class="t" style="justify-content:center"><div class="name"><svg class="i" width="16" height="16" style="color:var(--muted)"><use href="#i-cart"/></svg>Courses</div><div class="st">12 articles</div></div>
+    </div>
+  </div>
+</div>
+</div>
+<p class="note">Une scène est un geste ponctuel (« fais ça maintenant »). Une automatisation est une règle qui tourne seule : on ne fait que la suspendre ou la réactiver depuis le kiosque. Les modifier se fait dans HA.</p>
+
+<h2>Page Lumières</h2>
+<p class="note" style="margin:0 0 12px;color:#b6bdcb">7 lumières, groupées par étage. Toucher la grande zone allume ou éteint. Les paliers d'intensité et les teintes reprennent le moule de la 2.4 (paliers + préréglages de température). Chambres d'enfants en 56 px (NFR2).</p>
+<div class="screen">
+  <div class="top">
+    <div class="clock">14:32<small>jeudi 26 novembre</small></div>
+    <div class="chip"><b class="ci"><svg class="i" width="18" height="18"><use href="#i-weather"/></svg>8° ↓</b><span>72 %</span></div>
+    <div class="chip"><b class="ci"><svg class="i" width="16" height="16"><use href="#i-bolt"/></svg>6,2 kWh</b><span>hier · 1,12 €</span></div>
+    <div class="chip"><b class="ci"><svg class="i" width="18" height="18"><use href="#i-turtle"/></svg>1/2</b><span>tortues</span></div>
+    <div class="chip"><b class="ci"><svg class="i" width="16" height="16" style="color:#ffd24a"><use href="#i-bin"/></svg>Jaune</b><span>ce soir</span></div>
+    <div class="chip"><b class="ci"><svg class="i" width="16" height="16"><use href="#i-cal"/></svg>Piscine</b><span>17:30</span></div>
+  </div>
+  <div class="row" style="min-height:48px">
+    <div class="btn" style="border:none;background:none;color:var(--muted);padding:0 6px 0 0">‹ Accueil</div>
+    <div style="font-size:20px;font-weight:700;display:flex;align-items:center;gap:8px"><svg class="i" width="20" height="20" style="color:var(--lights)"><use href="#i-bulb"/></svg>Lumières</div>
+    <div class="grow"></div><span class="st" style="color:var(--lights);margin-right:8px">2 allumées</span><div class="btn l-on"><svg class="i" width="16" height="16"><use href="#i-bulb"/></svg>Tout éteindre</div>
+  </div>
+  <p class="floor">Rez-de-chaussée</p>
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px"><div class="t lamp-on" style="gap:8px;padding:10px 12px"><div class="row name">Bureau<span class="grow"></span><span class="st">Allumée · 75 %</span></div><div class="big-toggle on" style=""><svg class="i" width="18" height="18"><use href="#i-bulb"/></svg>Éteindre</div><div class="lvl"><div class="btn">25 %</div><div class="btn">50 %</div><div class="btn sel">75 %</div><div class="btn">100 %</div></div><div class="seg" style="grid-template-columns:repeat(3,1fr)"><div class="btn">Chaude</div><div class="btn">Neutre</div><div class="btn">Froide</div></div></div><div class="t lamp-on" style="gap:8px;padding:10px 12px"><div class="row name">Salon<span class="grow"></span><span class="st">Allumée · 50 %</span></div><div class="big-toggle on" style=""><svg class="i" width="18" height="18"><use href="#i-bulb"/></svg>Éteindre</div><div class="lvl"><div class="btn">25 %</div><div class="btn sel">50 %</div><div class="btn">75 %</div><div class="btn">100 %</div></div><div class="seg" style="grid-template-columns:repeat(3,1fr)"><div class="btn">Chaude</div><div class="btn">Neutre</div><div class="btn">Froide</div></div></div><div class="t" style="gap:8px;padding:10px 12px"><div class="row name">Salle à manger<span class="grow"></span><span class="st">Éteinte</span></div><div class="big-toggle" style=""><svg class="i" width="18" height="18"><use href="#i-bulb"/></svg>Allumer</div><div class="lvl"><div class="btn">25 %</div><div class="btn">50 %</div><div class="btn">75 %</div><div class="btn">100 %</div></div><div class="seg" style="grid-template-columns:repeat(3,1fr)"><div class="btn">Chaude</div><div class="btn">Neutre</div><div class="btn">Froide</div></div></div><div class="t" style="gap:8px;padding:10px 12px"><div class="row name">Cuisine<span class="grow"></span><span class="st">Éteinte</span></div><div class="big-toggle" style=""><svg class="i" width="18" height="18"><use href="#i-bulb"/></svg>Allumer</div><div class="lvl"><div class="btn">25 %</div><div class="btn">50 %</div><div class="btn">75 %</div><div class="btn">100 %</div></div><div class="seg" style="grid-template-columns:repeat(3,1fr)"><div class="btn">Chaude</div><div class="btn">Neutre</div><div class="btn">Froide</div></div></div></div>
+  <p class="floor">Étage</p>
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px"><div class="t" style="gap:8px;padding:10px 12px"><div class="row name">Parents<span class="grow"></span><span class="st">Éteinte</span></div><div class="big-toggle" style=""><svg class="i" width="18" height="18"><use href="#i-bulb"/></svg>Allumer</div><div class="lvl"><div class="btn">25 %</div><div class="btn">50 %</div><div class="btn">75 %</div><div class="btn">100 %</div></div><div class="seg" style="grid-template-columns:repeat(3,1fr)"><div class="btn">Chaude</div><div class="btn">Neutre</div><div class="btn">Froide</div></div></div><div class="t" style="gap:8px;padding:10px 12px"><div class="row name">Gaspard<span class="grow"></span><span class="st">Éteinte</span></div><div class="big-toggle" style="min-height:64px"><svg class="i" width="18" height="18"><use href="#i-bulb"/></svg>Allumer</div><div class="lvl"><div class="btn" style="min-height:56px">25 %</div><div class="btn" style="min-height:56px">50 %</div><div class="btn" style="min-height:56px">75 %</div><div class="btn" style="min-height:56px">100 %</div></div><div class="seg" style="grid-template-columns:repeat(3,1fr)"><div class="btn">Chaude</div><div class="btn">Neutre</div><div class="btn">Froide</div></div></div><div class="t" style="gap:8px;padding:10px 12px"><div class="row name">Nathan<span class="grow"></span><span class="st">Éteinte</span></div><div class="big-toggle" style="min-height:64px"><svg class="i" width="18" height="18"><use href="#i-bulb"/></svg>Allumer</div><div class="lvl"><div class="btn" style="min-height:56px">25 %</div><div class="btn" style="min-height:56px">50 %</div><div class="btn" style="min-height:56px">75 %</div><div class="btn" style="min-height:56px">100 %</div></div><div class="seg" style="grid-template-columns:repeat(3,1fr)"><div class="btn">Chaude</div><div class="btn">Neutre</div><div class="btn">Froide</div></div></div>
+    <div class="master l" style="flex-direction:column;align-items:stretch;justify-content:center;gap:10px"><div style="font-weight:700">Tout l'étage</div><div class="btn">Éteindre l'étage</div><div class="btn">Veilleuse 10 %</div></div></div>
+</div>
+<p class="note">Les paliers et teintes n'apparaissent que si la lampe les supporte (attributs <code>supported_color_modes</code>). Une simple prise on/off n'aurait que le grand bouton. « Veilleuse 10 % » est une suggestion à valider.</p>
+
+<h2>Page Volets</h2>
+<p class="note" style="margin:0 0 12px;color:#b6bdcb">7 volets, groupés par étage, avec ▼ ■ ▲ et la position. Commandes groupées par étage et pour toute la maison, avec undo. En bas, l'automatisation qui les pilote, pour comprendre pourquoi ils bougent seuls.</p>
+<div class="screen">
+  <div class="top">
+    <div class="clock">14:32<small>jeudi 26 novembre</small></div>
+    <div class="chip"><b class="ci"><svg class="i" width="18" height="18"><use href="#i-weather"/></svg>8° ↓</b><span>72 %</span></div>
+    <div class="chip"><b class="ci"><svg class="i" width="16" height="16"><use href="#i-bolt"/></svg>6,2 kWh</b><span>hier · 1,12 €</span></div>
+    <div class="chip"><b class="ci"><svg class="i" width="18" height="18"><use href="#i-turtle"/></svg>1/2</b><span>tortues</span></div>
+    <div class="chip"><b class="ci"><svg class="i" width="16" height="16" style="color:#ffd24a"><use href="#i-bin"/></svg>Jaune</b><span>ce soir</span></div>
+    <div class="chip"><b class="ci"><svg class="i" width="16" height="16"><use href="#i-cal"/></svg>Piscine</b><span>17:30</span></div>
+  </div>
+  <div class="row" style="min-height:48px">
+    <div class="btn" style="border:none;background:none;color:var(--muted);padding:0 6px 0 0">‹ Accueil</div>
+    <div style="font-size:20px;font-weight:700;display:flex;align-items:center;gap:8px"><svg class="i" width="20" height="20" style="color:var(--shut)"><use href="#i-shutter"/></svg>Volets</div>
+    <div class="grow"></div><span class="st" style="color:var(--shut);margin-right:8px">7 ouverts</span><div class="btn sh">▲ Tout ouvrir</div><div class="btn sh">▼ Tout fermer</div>
+  </div>
+  <p class="floor">Rez-de-chaussée</p>
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px"><div class="t" style="gap:8px;padding:10px 12px"><div class="row name">Bureau<span class="grow"></span><span class="st">Ouvert</span></div><div class="bar" style="height:8px"><i style="width:100%"></i></div><div class="seg" style="grid-template-columns:1fr 1fr 1fr"><div class="btn sh" style="">▼</div><div class="btn" style=""><svg class="i" width="14" height="14"><use href="#i-stop"/></svg></div><div class="btn sh" style="">▲</div></div><div class="seg" style="grid-template-columns:1fr 1fr"><div class="btn">Mi-hauteur</div><div class="btn">Lamelles</div></div></div><div class="t" style="gap:8px;padding:10px 12px"><div class="row name">Salon<span class="grow"></span><span class="st">Ouvert</span></div><div class="bar" style="height:8px"><i style="width:100%"></i></div><div class="seg" style="grid-template-columns:1fr 1fr 1fr"><div class="btn sh" style="">▼</div><div class="btn" style=""><svg class="i" width="14" height="14"><use href="#i-stop"/></svg></div><div class="btn sh" style="">▲</div></div><div class="seg" style="grid-template-columns:1fr 1fr"><div class="btn">Mi-hauteur</div><div class="btn">Lamelles</div></div></div><div class="t" style="gap:8px;padding:10px 12px"><div class="row name">Salle à manger<span class="grow"></span><span class="st">Ouvert à 60 %</span></div><div class="bar" style="height:8px"><i style="width:60%"></i></div><div class="seg" style="grid-template-columns:1fr 1fr 1fr"><div class="btn sh" style="">▼</div><div class="btn" style=""><svg class="i" width="14" height="14"><use href="#i-stop"/></svg></div><div class="btn sh" style="">▲</div></div><div class="seg" style="grid-template-columns:1fr 1fr"><div class="btn">Mi-hauteur</div><div class="btn">Lamelles</div></div></div><div class="t" style="gap:8px;padding:10px 12px"><div class="row name">Cuisine<span class="grow"></span><span class="st">Ouvert</span></div><div class="bar" style="height:8px"><i style="width:100%"></i></div><div class="seg" style="grid-template-columns:1fr 1fr 1fr"><div class="btn sh" style="">▼</div><div class="btn" style=""><svg class="i" width="14" height="14"><use href="#i-stop"/></svg></div><div class="btn sh" style="">▲</div></div><div class="seg" style="grid-template-columns:1fr 1fr"><div class="btn">Mi-hauteur</div><div class="btn">Lamelles</div></div></div></div>
+  <p class="floor">Étage</p>
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px"><div class="t" style="gap:8px;padding:10px 12px"><div class="row name">Parents<span class="grow"></span><span class="st">Ouvert</span></div><div class="bar" style="height:8px"><i style="width:100%"></i></div><div class="seg" style="grid-template-columns:1fr 1fr 1fr"><div class="btn sh" style="">▼</div><div class="btn" style=""><svg class="i" width="14" height="14"><use href="#i-stop"/></svg></div><div class="btn sh" style="">▲</div></div><div class="seg" style="grid-template-columns:1fr 1fr"><div class="btn">Mi-hauteur</div><div class="btn">Lamelles</div></div></div><div class="t" style="gap:8px;padding:10px 12px"><div class="row name">Gaspard<span class="grow"></span><span class="st">Ouvert</span></div><div class="bar" style="height:8px"><i style="width:100%"></i></div><div class="seg" style="grid-template-columns:1fr 1fr 1fr"><div class="btn sh" style="min-height:56px">▼</div><div class="btn" style="min-height:56px"><svg class="i" width="14" height="14"><use href="#i-stop"/></svg></div><div class="btn sh" style="min-height:56px">▲</div></div><div class="seg" style="grid-template-columns:1fr 1fr"><div class="btn">Mi-hauteur</div><div class="btn">Lamelles</div></div></div><div class="t" style="gap:8px;padding:10px 12px"><div class="row name">Nathan<span class="grow"></span><span class="st">Ouvert</span></div><div class="bar" style="height:8px"><i style="width:100%"></i></div><div class="seg" style="grid-template-columns:1fr 1fr 1fr"><div class="btn sh" style="min-height:56px">▼</div><div class="btn" style="min-height:56px"><svg class="i" width="14" height="14"><use href="#i-stop"/></svg></div><div class="btn sh" style="min-height:56px">▲</div></div><div class="seg" style="grid-template-columns:1fr 1fr"><div class="btn">Mi-hauteur</div><div class="btn">Lamelles</div></div></div>
+    <div class="master s" style="flex-direction:column;align-items:stretch;justify-content:center;gap:10px"><div style="font-weight:700">Tout l'étage</div><div class="btn sh">▼ Fermer l'étage</div><div class="btn sh">▲ Ouvrir l'étage</div></div></div>
+  <div class="auto" style="margin-top:auto"><svg class="i" width="18" height="18" style="color:var(--shut)"><use href="#i-auto"/></svg><div class="grow"><div class="tt">Fermeture automatique au coucher du soleil</div><div class="st">Ce soir à 17:12 · tous les volets</div></div><div class="pill on">Active</div></div>
+</div>
+<p class="note">« Lamelles » n'a de sens que pour des brise-soleil orientables : à retirer si ce sont des volets roulants. Les deux boutons du bas dépendent du matériel réel.</p>
+
+<h2>Page Pièce (exemple : Gaspard)</h2>
+<p class="note" style="margin:0 0 12px;color:#b6bdcb">Le détail de pièce existant (5.1/5.2), enrichi : valeurs avec écart et tendance, courbes 24 h avec la consigne et le seuil de CO₂, puis tous les appareils de la pièce (lumière, volet, clim). C'est là qu'on agit « chez Gaspard » en un seul endroit.</p>
+<div class="screen">
+  <div class="top">
+    <div class="clock">14:32<small>jeudi 26 novembre</small></div>
+    <div class="chip"><b class="ci"><svg class="i" width="18" height="18"><use href="#i-weather"/></svg>8° ↓</b><span>72 %</span></div>
+    <div class="chip"><b class="ci"><svg class="i" width="16" height="16"><use href="#i-bolt"/></svg>6,2 kWh</b><span>hier · 1,12 €</span></div>
+    <div class="chip"><b class="ci"><svg class="i" width="18" height="18"><use href="#i-turtle"/></svg>1/2</b><span>tortues</span></div>
+    <div class="chip"><b class="ci"><svg class="i" width="16" height="16" style="color:#ffd24a"><use href="#i-bin"/></svg>Jaune</b><span>ce soir</span></div>
+    <div class="chip"><b class="ci"><svg class="i" width="16" height="16"><use href="#i-cal"/></svg>Piscine</b><span>17:30</span></div>
+  </div>
+  <div class="row" style="min-height:48px">
+    <div class="btn" style="border:none;background:none;color:var(--muted);padding:0 6px 0 0">‹ Accueil</div>
+    <div style="font-size:20px;font-weight:700;display:flex;align-items:center;gap:8px"><svg class="i" width="20" height="20"><use href="#i-bed"/></svg>Gaspard</div>
+    <div class="grow"></div><span class="st">Chambre · étage</span>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 330px;gap:14px;flex:1;min-height:0">
+    <div class="card">
+      <div class="row" style="align-items:flex-end;gap:18px">
+        <div><div class="st">Température</div><div class="num warm" style="font-size:44px;font-weight:600;letter-spacing:-.03em">23,6° <span style="font-size:24px">↑</span></div><div class="vs warm" style="font-size:13px">+1,6° / clim (22°) · +0,6° en 1 h</div></div>
+        <div><div class="st">CO₂</div><div class="num" style="font-size:28px;font-weight:600;color:var(--lights)">1 240 <span style="font-size:18px">↑</span></div><div class="st">ppm · à aérer</div></div>
+        <div><div class="st">Humidité</div><div class="num" style="font-size:28px;font-weight:600">51 %</div><div class="st">stable</div></div>
+      </div>
+      <p class="floor" style="margin-top:6px">Température · 24 h</p>
+      <div class="chart" style="height:150px">
+        <svg width="100%" height="150" viewBox="0 0 600 150" preserveAspectRatio="none"><line x1="0" x2="600" y1="80" y2="80" stroke="#35e0d8" stroke-dasharray="6 6" opacity=".7"/><text x="6" y="74" fill="#35e0d8" font-size="11">consigne 22°</text><path d="M0 100 C80 98 120 104 180 96 S300 70 360 66 S480 50 600 40" fill="none" stroke="#ff9a62" stroke-width="3"/></svg>
+      </div>
+      <p class="floor">CO₂ · 24 h</p>
+      <div class="chart" style="height:120px">
+        <svg width="100%" height="120" viewBox="0 0 600 120" preserveAspectRatio="none"><line x1="0" x2="600" y1="60" y2="60" stroke="#ffb23e" stroke-dasharray="6 6" opacity=".7"/><text x="6" y="54" fill="#ffb23e" font-size="11">1000 ppm</text><path d="M0 95 C100 92 160 70 220 50 S330 85 400 80 S520 40 600 30" fill="none" stroke="#ffb23e" stroke-width="3"/></svg>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <div class="card"><p class="sec-h"><svg class="i" width="14" height="14"><use href="#i-bulb"/></svg>Lumière</p><div class="big-toggle" style="min-height:64px"><svg class="i" width="18" height="18"><use href="#i-bulb"/></svg>Allumer</div><div class="lvl"><div class="btn" style="min-height:56px">25 %</div><div class="btn" style="min-height:56px">50 %</div><div class="btn" style="min-height:56px">75 %</div><div class="btn" style="min-height:56px">100 %</div></div></div>
+      <div class="card"><div class="row"><p class="sec-h grow"><svg class="i" width="14" height="14"><use href="#i-shutter"/></svg>Volet</p><span class="st">Ouvert</span></div><div class="bar" style="height:8px"><i style="width:100%"></i></div><div class="seg" style="grid-template-columns:1fr 1fr 1fr"><div class="btn sh" style="min-height:56px">▼</div><div class="btn" style="min-height:56px"><svg class="i" width="14" height="14"><use href="#i-stop"/></svg></div><div class="btn sh" style="min-height:56px">▲</div></div></div>
+      <div class="card" style="flex:1"><div class="row"><p class="sec-h grow"><svg class="i" width="14" height="14"><use href="#i-snow"/></svg>Clim étage</p><span class="st">Arrêt</span></div><div class="row"><div class="btn cl">−</div><div class="num grow" style="text-align:center;font-size:30px;font-weight:600;color:var(--clim)">22°</div><div class="btn cl">+</div></div><div class="st">Commune aux 3 chambres de l'étage</div></div>
+    </div>
+  </div>
+</div>
+<p class="note">Pour le Salon, la ligne de référence de la courbe devient l'objectif de 20°. Les pièces sans capteur Netatmo (Bureau, Salle à manger, Cuisine) n'ont pas de page Pièce : leurs appareils restent dans Lumières et Volets.</p>
+
+<h2>Page Tesla</h2>
+<p class="note" style="margin:0 0 12px;color:#b6bdcb">Trois cartes. <b>Recharge</b> avec action (12.3) : limite 80/90/100 % et démarrer/arrêter. <b>Habitacle</b> (12.2) : consigne, clim, dégivrage, sièges. <b>État</b> en lecture, sans geste irréversible.</p>
+<div class="screen">
+  <div class="top">
+    <div class="clock">14:32<small>jeudi 26 novembre</small></div>
+    <div class="chip"><b class="ci"><svg class="i" width="18" height="18"><use href="#i-weather"/></svg>8° ↓</b><span>72 %</span></div>
+    <div class="chip"><b class="ci"><svg class="i" width="16" height="16"><use href="#i-bolt"/></svg>6,2 kWh</b><span>hier · 1,12 €</span></div>
+    <div class="chip"><b class="ci"><svg class="i" width="18" height="18"><use href="#i-turtle"/></svg>1/2</b><span>tortues</span></div>
+    <div class="chip"><b class="ci"><svg class="i" width="16" height="16" style="color:#ffd24a"><use href="#i-bin"/></svg>Jaune</b><span>ce soir</span></div>
+    <div class="chip"><b class="ci"><svg class="i" width="16" height="16"><use href="#i-cal"/></svg>Piscine</b><span>17:30</span></div>
+  </div>
+  <div class="row" style="min-height:48px">
+    <div class="btn" style="border:none;background:none;color:var(--muted);padding:0 6px 0 0">‹ Accueil</div>
+    <div style="font-size:20px;font-weight:700;display:flex;align-items:center;gap:8px"><svg class="i" width="20" height="20"><use href="#i-car"/></svg>Tesla</div>
+    <div class="grow"></div><span class="st"><span class="dot ok"></span> En ligne · à la maison</span>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;flex:1;min-height:0">
+    <div class="card">
+      <div class="row"><p class="sec-h grow"><svg class="i" width="14" height="14"><use href="#i-plug"/></svg>Recharge</p><span style="font-size:13px;font-weight:700;color:var(--ok)">En charge</span></div>
+      <div class="row" style="align-items:baseline"><div class="num" style="font-size:40px;font-weight:600">70 %</div><div class="st">347 km</div></div>
+      <div class="tesla-bat" style="height:14px"><i style="width:70%"></i><span class="lim" style="left:80%"></span></div>
+      <div class="kv" style="font-size:13px"><span>Pleine à</span><b>06:10</b></div><div class="kv" style="font-size:13px"><span>Puissance</span><b>7,2 kW · +38 km/h</b></div><div class="kv" style="font-size:13px"><span>Énergie ajoutée</span><b>12,4 kWh</b></div><div class="kv" style="font-size:13px"><span>Câble</span><b>Branché</b></div>
+      <p class="floor" style="margin-top:4px">Limite de charge</p>
+      <div class="seg" style="grid-template-columns:repeat(3,1fr)"><div class="btn sel">80 %</div><div class="btn">90 %</div><div class="btn">100 %</div></div>
+      <div class="btn" style="min-height:52px;margin-top:auto"><svg class="i" width="14" height="14"><use href="#i-stop"/></svg>Arrêter la charge</div>
+    </div>
+    <div class="card">
+      <div class="row"><p class="sec-h grow"><svg class="i" width="14" height="14"><use href="#i-thermo"/></svg>Habitacle</p><span class="st">Arrêtée</span></div>
+      <div class="row"><div><div class="st">Dedans</div><div class="num" style="font-size:28px;font-weight:600">24,9°</div></div><div class="grow"></div><div><div class="st">Dehors</div><div class="num" style="font-size:28px;font-weight:600">8°</div></div></div>
+      <div class="row"><div class="btn cl">−</div><div class="num grow" style="text-align:center;font-size:34px;font-weight:600;color:var(--clim)">21°</div><div class="btn cl">+</div></div>
+      <div class="btn cl-go" style="min-height:52px"><svg class="i" width="18" height="18"><use href="#i-snow"/></svg>Lancer la clim à 21°</div>
+      <div class="btn" style="min-height:48px">Dégivrage</div>
+      <p class="floor" style="margin-top:4px">Sièges chauffants <span class="assume">SUPPOSÉ</span></p>
+      <div class="row" style="font-size:13px"><span style="width:60px">Gauche</span><div class="seg grow" style="grid-template-columns:repeat(4,1fr)"><div class="btn sel">Arrêt</div><div class="btn">1</div><div class="btn">2</div><div class="btn">3</div></div></div>
+      <div class="row" style="font-size:13px"><span style="width:60px">Droit</span><div class="seg grow" style="grid-template-columns:repeat(4,1fr)"><div class="btn sel">Arrêt</div><div class="btn">1</div><div class="btn">2</div><div class="btn">3</div></div></div>
+    </div>
+    <div class="card">
+      <p class="sec-h"><svg class="i" width="14" height="14"><use href="#i-lock"/></svg>État</p>
+      <div class="kv" style="font-size:13px"><span>Verrou</span><b>Verrouillée</b></div><div class="kv" style="font-size:13px"><span>Sentinelle</span><b>Active</b></div><div class="kv" style="font-size:13px"><span>Portières</span><b>Toutes fermées</b></div><div class="kv" style="font-size:13px"><span>Vitres</span><b>Toutes fermées</b></div><div class="kv" style="font-size:13px"><span>Coffre · coffre avant</span><b>Fermés</b></div><div class="kv" style="font-size:13px"><span>Trappe de charge</span><b>Ouverte</b></div><div class="kv" style="font-size:13px"><span>Emplacement</span><b>À la maison</b></div>
+      <div class="st" style="margin-top:auto">Pas de déverrouillage, de klaxon ni d'ouverture depuis le kiosque (FR-T5). Le bouton « Verrouiller » n'apparaît que si la voiture ne l'est pas (12.4).</div>
+    </div>
+  </div>
+</div>
+<p class="note">Chaque commande peut réveiller la voiture (jusqu'à ~30 s) : on retrouve les mêmes états (réveil, en marche, échec) que sur l'accueil. Les sièges : 4 niveaux d'après les entités <code>select</code> (off/low/medium/high), à confirmer.</p>
+
+<h2>Page Caméras</h2>
+<p class="note" style="margin:0 0 12px;color:#b6bdcb">La page de la story 4.2 : aperçu chargé une fois, direct au toucher, une seule caméra en direct, arrêt automatique au bout de 60 s. Le bandeau « derniers passages » (4.3) est grisé pour montrer la place qu'il prendra.</p>
+<div class="screen">
+  <div class="top">
+    <div class="clock">14:32<small>jeudi 26 novembre</small></div>
+    <div class="chip"><b class="ci"><svg class="i" width="18" height="18"><use href="#i-weather"/></svg>8° ↓</b><span>72 %</span></div>
+    <div class="chip"><b class="ci"><svg class="i" width="16" height="16"><use href="#i-bolt"/></svg>6,2 kWh</b><span>hier · 1,12 €</span></div>
+    <div class="chip"><b class="ci"><svg class="i" width="18" height="18"><use href="#i-turtle"/></svg>1/2</b><span>tortues</span></div>
+    <div class="chip"><b class="ci"><svg class="i" width="16" height="16" style="color:#ffd24a"><use href="#i-bin"/></svg>Jaune</b><span>ce soir</span></div>
+    <div class="chip"><b class="ci"><svg class="i" width="16" height="16"><use href="#i-cal"/></svg>Piscine</b><span>17:30</span></div>
+  </div>
+  <div class="row" style="min-height:48px">
+    <div class="btn" style="border:none;background:none;color:var(--muted);padding:0 6px 0 0">‹ Accueil</div>
+    <div style="font-size:20px;font-weight:700;display:flex;align-items:center;gap:8px"><svg class="i" width="20" height="20"><use href="#i-camera"/></svg>Caméras</div>
+    <div class="grow"></div><span class="st">Batteries : Entrée 87 % · Jardin 92 %</span>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+    <div class="card"><div class="row"><div class="name grow"><svg class="i" width="16" height="16" style="color:var(--muted)"><use href="#i-camera"/></svg>Entrée</div><span class="bat">87 %</span></div><div class="cam"><span class="lbl">Aperçu · 14:30</span></div><div class="btn prim" style="min-height:56px;background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.3)"><svg class="i" width="16" height="16"><use href="#i-play"/></svg>Voir en direct</div><div class="st">Dernière personne : aujourd'hui 08:12</div></div>
+    <div class="card"><div class="row"><div class="name grow"><svg class="i" width="16" height="16" style="color:var(--muted)"><use href="#i-camera"/></svg>Jardin</div><span class="bat">92 %</span></div><div class="cam" style="outline:2px solid rgba(255,93,93,.6)"><span class="lbl" style="background:rgba(80,10,16,.75)">● En direct · 0:24</span></div><div class="btn" style="min-height:56px"><svg class="i" width="14" height="14"><use href="#i-stop"/></svg>Arrêter</div><div class="st">S'arrête seul dans 36 s (batterie)</div></div>
+  </div>
+  <div class="card" style="flex:1;opacity:.55"><div class="row"><p class="sec-h grow">Derniers passages</p><span class="st">story 4.3 · plus tard</span></div><div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;flex:1"><div class="cam"></div><div class="cam"></div><div class="cam"></div><div class="cam"></div><div class="cam"></div></div></div>
+</div>
+<p class="note">La prise d'écran sur détection (plein écran, bandeau si l'écran est utilisé) est dessinée dans <code>mock-accueil-3-propositions.html</code>, inchangée.</p>
+
+<h2>Page Scènes & automatisations</h2>
+<p class="note" style="margin:0 0 12px;color:#b6bdcb">Le « Tout voir » de la colonne centrale. À gauche les automatisations, chacune décrite en une phrase, avec sa prochaine exécution et le bouton Active/Suspendue. À droite, ce que fait chaque scène : un parent sait ce qu'il déclenche avant de toucher.</p>
+<div class="screen">
+  <div class="top">
+    <div class="clock">14:32<small>jeudi 26 novembre</small></div>
+    <div class="chip"><b class="ci"><svg class="i" width="18" height="18"><use href="#i-weather"/></svg>8° ↓</b><span>72 %</span></div>
+    <div class="chip"><b class="ci"><svg class="i" width="16" height="16"><use href="#i-bolt"/></svg>6,2 kWh</b><span>hier · 1,12 €</span></div>
+    <div class="chip"><b class="ci"><svg class="i" width="18" height="18"><use href="#i-turtle"/></svg>1/2</b><span>tortues</span></div>
+    <div class="chip"><b class="ci"><svg class="i" width="16" height="16" style="color:#ffd24a"><use href="#i-bin"/></svg>Jaune</b><span>ce soir</span></div>
+    <div class="chip"><b class="ci"><svg class="i" width="16" height="16"><use href="#i-cal"/></svg>Piscine</b><span>17:30</span></div>
+  </div>
+  <div class="row" style="min-height:48px">
+    <div class="btn" style="border:none;background:none;color:var(--muted);padding:0 6px 0 0">‹ Accueil</div>
+    <div style="font-size:20px;font-weight:700;display:flex;align-items:center;gap:8px"><svg class="i" width="20" height="20"><use href="#i-auto"/></svg>Scènes & automatisations</div>
+    <div class="grow"></div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 300px;gap:14px;flex:1;min-height:0">
+    <div class="card">
+      <p class="sec-h"><svg class="i" width="14" height="14"><use href="#i-auto"/></svg>Automatisations <span class="assume">SUPPOSÉ</span></p>
+      <div class="auto"><svg class="i" width="20" height="20" style="color:var(--shut)"><use href="#i-moon"/></svg><div class="grow"><div class="tt">Volets au coucher du soleil</div><div class="st">Ferme tous les volets 15 min après le coucher du soleil</div></div><div class="st" style="text-align:right;min-width:120px">Ce soir 17:12</div><div class="pill on">Active</div></div>
+      <div class="auto"><svg class="i" width="20" height="20" style="color:#ffd24a"><use href="#i-sun"/></svg><div class="grow"><div class="tt">Réveil des enfants</div><div class="st">Ouvre les volets de Gaspard et Nathan, lumière à 25 %</div></div><div class="st" style="text-align:right;min-width:120px">Demain 7:15</div><div class="pill on">Active</div></div>
+      <div class="auto"><svg class="i" width="20" height="20" style="color:var(--clim)"><use href="#i-snow"/></svg><div class="grow"><div class="tt">Clim nuit étage</div><div class="st">Consigne à 20° de 22:00 à 6:00</div></div><div class="st" style="text-align:right;min-width:120px">Ce soir 22:00</div><div class="pill on">Active</div></div>
+      <div class="auto"><svg class="i" width="20" height="20" style="color:var(--muted)"><use href="#i-camera"/></svg><div class="grow"><div class="tt">Projecteur sur détection</div><div class="st">Allume le projecteur de l'Entrée si une personne est détectée la nuit</div></div><div class="st" style="text-align:right;min-width:120px">Dernière : hier 23:41</div><div class="pill on">Active</div></div>
+      <div class="auto"><svg class="i" width="20" height="20" style="color:var(--muted)"><use href="#i-plane"/></svg><div class="grow"><div class="tt">Mode vacances</div><div class="st">Simulation de présence (lumières et volets aléatoires)</div></div><div class="st" style="text-align:right;min-width:120px">—</div><div class="pill off">Suspendue</div></div>
+      <div class="st">Suspendre une automatisation coupe ses déclenchements jusqu'à réactivation. Les créer et les modifier se fait dans Home Assistant.</div>
+    </div>
+    <div class="card">
+      <p class="sec-h"><svg class="i" width="14" height="14"><use href="#i-scene"/></svg>Scènes · ce qu'elles font</p>
+      <div class="t"><div class="name"><svg class="i" width="16" height="16" style="color:#b9a6ff"><use href="#i-moon"/></svg>Bonne nuit</div><div class="st">Tous les volets fermés · lumières éteintes sauf veilleuses enfants · clim nuit</div></div>
+      <div class="t"><div class="name"><svg class="i" width="16" height="16"><use href="#i-door"/></svg>Je pars</div><div class="st">Tout éteint · volets fermés · aspirateur lancé</div></div>
+      <div class="t"><div class="name"><svg class="i" width="16" height="16"><use href="#i-home"/></svg>Je rentre</div><div class="st">Lumières entrée + salon · volets ouverts si jour</div></div>
+      <div class="t"><div class="name"><svg class="i" width="16" height="16"><use href="#i-film"/></svg>Film</div><div class="st">Salon tamisé 20 % · volets salon fermés</div></div>
+    </div>
+  </div>
+</div>
+<p class="note">Le contenu des scènes et des automatisations est inventé pour la maquette. Il faudra la liste réelle (HA : <code>scene.*</code>, <code>script.*</code>, <code>automation.*</code>). Suspendre = <code>automation.turn_off</code>, réversible.</p>
+
+</div></body></html>
