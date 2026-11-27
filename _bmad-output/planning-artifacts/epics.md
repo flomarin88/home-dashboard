@@ -1254,7 +1254,7 @@ So that chaque nouvel appareil a une place sans casser l'écran.
 
 **Given** l'accueil
 **When** il se rend à 1024×748
-**Then** trois colonnes (UX-DR11) : gauche = clim compacte + 4 lignes de pièce (valeurs actuelles, sans tendance encore) + tuile de résumé Lumières (la lumière du Bureau, seule lumière mappée) ; centre = masqué tant que 13.3 n'est pas livrée ; droite = carte « Maison » (Aspirateur, Courses, Arrosage) ; aucun scroll
+**Then** colonnes par domaine (UX-DR11) : **2 colonnes tant que la colonne centrale est vide** (13.3 non livrée) — gauche = clim compacte + 4 lignes de pièce (valeurs actuelles, sans tendance encore) ; droite = carte « Maison » (Aspirateur, Courses, la `LightTile` complète du Bureau jusqu'à 13.4, Arrosage) ; aucun scroll _(D1/D2 ratifiées par Florian le 2026-11-27 : la tuile de résumé Lumières sous l'Ambiance arrive avec sa page en 13.4)_
 **And** `PlantTile` quitte `TopBarSlots` (la barre passe à 5 puces) et rejoint « Maison » (UX-DR22, FR-6)
 **And** un **test** vérifie que chaque colonne tient dans ~630 px pour le contenu maximal connu (UX-DR25, TD-9)
 **And** TD-8 est clos ; preuve iPad (WebKit) consignée
