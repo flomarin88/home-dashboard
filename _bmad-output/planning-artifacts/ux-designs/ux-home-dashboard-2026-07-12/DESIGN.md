@@ -27,6 +27,10 @@ colors:
   # Stale / offline
   stale: '#5b6172'          # dashed border ONLY (color cue)
   stale-text: '#c2c8d6'     # readable offline text (~AA) — the "Hors ligne" pill is the PRIMARY cue, not the faint border
+  # Sensor value scale (SCP 2026-11-27) — temperature vs reference; a VALUE scale, not a domain accent
+  t-warm: '#ff9a62'         # above reference (+0.5 to +2°)
+  t-cool: '#9db7ff'         # below reference (< -0.5°)
+  # t-hot = security-alert (> +2°); neutral = text
 typography:
   # System sans; large tabular-nums for temperatures & clock.
   font-family:
@@ -171,6 +175,8 @@ components:
 <!-- Distilled at Finalize from .memlog.md — visual identity spine (owns how it looks). -->
 
 > Reference mockups (Direction A): [`mockups/home-directions.html`](mockups/home-directions.html) (the home, chosen among 3 directions) · [`mockups/mock-room-detail.html`](mockups/mock-room-detail.html) (room detail). The spine wins over the mock on conflict.
+>
+> **Amendement (SCP 2026-11-27) :** la mise en page de l'accueil suit désormais la **direction B « par domaine »** — maquettes de référence dans [`../ux-home-dashboard-2026-11-26/`](../ux-home-dashboard-2026-11-26/UX-DELTA-ACCUEIL-B.md) (accueil v3 + pages de détail). L'identité visuelle Glass Gradient ci-dessous reste valable ; seuls la mise en page, quelques composants et deux tokens changent (UX-DR11, UX-DR34–40 dans `epics.md`).
 
 ## Brand & Style
 
@@ -197,7 +203,7 @@ System sans throughout (`{typography.font-family}` — SF Pro on iPadOS). No cus
 
 ## Layout & Spacing
 
-Landscape iPad (~16:10), viewed at 0–1m — close enough to carry medium density, but every touchable element stays large (NFR2). The home screen is a **composed dashboard, not a scroll**: a top bar, a section-card grid (Ambiance · Éclairage · Volets · Climatisation), and a prominent scenes row, all on one screen. Grid gap `{spacing.grid-gap}` between section cards; `{spacing.tile-gap}` between inner tiles; card padding `{spacing.card-padding}`. Kid-operable tiles get extra height (`{components.device-tile-kid.minHeight}`) so a 3-year-old hits them reliably.
+Landscape iPad (~16:10), viewed at 0–1m — close enough to carry medium density, but every touchable element stays large (NFR2). The home screen is a **composed dashboard, not a scroll**: a top bar (clock + 5 chips) then **three columns by domain** (SCP 2026-11-27, UX-DR11) — left: Ambiance (climate + 4 room rows) and the Lumières / Volets summary tiles; centre: Scènes and Automatisations; right: Tesla, Extérieur (cameras) and Maison (vacuum, groceries, watering). Each column fits ~630px (UX-DR25). Grid gap `{spacing.grid-gap}` between section cards; `{spacing.tile-gap}` between inner tiles; card padding `{spacing.card-padding}`. Kid-operable tiles get extra height (`{components.device-tile-kid.minHeight}`) so a 3-year-old hits them reliably.
 
 ## Elevation & Depth
 
@@ -219,7 +225,12 @@ Visual specs only — behavior lives in EXPERIENCE.md.
 | **Shutter control** | `{components.shutter-control}` — down / pause / up buttons in shutters-blue (**≥48px, 56px in kid rooms** — meets `{spacing.target-min}`), plus a position % bar (track + blue fill). |
 | **Climate stepper** | `{components.climate-stepper}` — −/+ buttons (**≥48px**) flanking the large cyan tabular setpoint `{typography.numeric-xl}`; mode chip + on/off meta. |
 | **Scene button** | `{components.scene-button}` — emoji + label, `{rounded.lg}`. Given IA prominence (hero action). |
-| **Top bar** | Clock `{components.top-bar-clock}` (tabular, with date sub) · **Arm/disarm tile** `{components.arm-tile}` — current state carried by **text + lock icon** ("Armé" / "Désarmé"), not color alone; green = safe-state, `{colors.security-alert}` = alert · **Cameras entry** `{components.cameras-entry}` (thumbnail + label + chevron → Cameras page). |
+| **Top bar** | Clock `{components.top-bar-clock}` (tabular, with date sub) + 5 chips (météo, électricité, tortues, poubelles, agenda). _(The arm/disarm tile and cameras entry were removed from the code on 2026-07-23; cameras now live in the Extérieur card — SCP 2026-11-27.)_ |
+| **Room row** (Ambiance) | Name + icon; temperature coloured by its gap to the reference (`t-warm` / `t-cool` / `security-alert`), arrow ↑→↓, gap in words below; CO₂ pill (ok/warn/alert) with arrow. Colour never alone (UX-DR34). |
+| **Summary tile** | Lumières / Volets: domain accent, "N allumées" / "N ouverts", one group action with undo, rest of the tile opens the page (UX-DR35). |
+| **Scene / Automation** | Scene: 76px button, icon + name. Automation: icon + name + next run in words + "Active / Suspendue" pill (UX-DR36). |
+| **Tesla card** | Level + range + charging state, level bar with limit marker, cabin row with local −/+ and "Lancer la clim à N°" (UX-DR38). |
+| **Extérieur card** | One row per camera: name, state in words, battery — **no image on the home** (battery) (UX-DR39). |
 | **Undo toast** | `{components.undo-toast}` — appears after a high-impact action; large high-contrast "Annuler" (≥52px) + visible countdown, 6–8s dwell. |
 
 ## Do's and Don'ts
@@ -236,3 +247,5 @@ Visual specs only — behavior lives in EXPERIENCE.md.
 | Make the "Hors ligne" pill (label+icon) the primary stale cue | Rely on the faint dashed border alone to signal offline |
 | Carry alarm/on-off state with text + icon, not color alone | Signal state by color only (green-armed vs green-safe is ambiguous) |
 | Show last-known value + stale indicator when offline | Blank a tile or show a spinner in place of data |
+| Line icons (inline SVG, `currentColor`) **with a label** (UX-DR37) | Emoji in the UI, or an icon with no label |
+| Use `t-warm` / `t-cool` only for a sensor value vs its reference | Use them as a domain accent or for decoration |

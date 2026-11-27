@@ -30,8 +30,8 @@ FR4: **Ouvrir / fermer** les volets et régler la **position (%)**, **par pièce
 FR5: Déclencher des **scènes mixtes** prédéfinies (**éclairage + volets + climatisation**), définies dans Home Assistant (ex. « Petit déjeuner », « Bonne nuit les petits »).
 FR6: Piloter la **climatisation de l'étage** : on/off, consigne de température, mode (chaud / froid / auto).
 FR7: **Armer / désarmer** la surveillance depuis l'écran d'accueil.
-FR8: **Page Caméras** : vue **live** + **historique** des événements. _[À RISQUE — repli snapshots si le live Arlo via HA n'est pas fiable]_
-FR9: **Écran d'accueil kiosque** glanceable regroupant capteurs + contrôles primaires + scènes, avec navigation vers les pages d'approfondissement.
+FR8: **Page Caméras** : vue **live à la demande** + **historique** des événements, pour les caméras **Reolink sur batterie** (Entrée, Jardin, via Home Hub Mini). Aucune surface ne tient de flux ouvert sans geste explicite (batterie). _[Corrigé le 2026-11-27 (SCP) : ce ne sont pas des Arlo]_
+FR9: **Écran d'accueil kiosque** glanceable **organisé par domaine** (direction B, 2026-11-26) : Ambiance (températures à tendance + clim) et résumés Lumières / Volets à gauche ; scènes et automatisations au centre ; Tesla, Extérieur et Maison à droite. Chaque carte mène à sa page. _(SCP 2026-11-27)_
 FR10: **Robot aspirateur (Roborock)** — lancer / arrêter le ménage, **retour à la base**, et afficher l'**état** (batterie, en charge / en ménage). Via l'intégration HA `vacuum`.
 
 ### NonFunctional Requirements
@@ -49,7 +49,7 @@ _(from Architecture Spine — AD-1 … AD-11)_
 
 - **[SCAFFOLD — Epic 1]** Stack imposé : **Vite + React 19** (contrainte liée : peerDep requis de @hakit), **TypeScript**, **Tailwind / TailAdmin** (variante React/Vite), **@hakit/core + @hakit/components 6.0.2**. Build **statique**, pas de serveur applicatif.
 - **HA = système de vérité unique** ; **aucun backend ni base de données propre** en v1 (AD-1).
-- **Connectivité HA exclusivement via @hakit** derrière un seam `src/hakit/` ; **exception unique** = helper média caméras (`camera_proxy`/HLS) (AD-2).
+- **Connectivité HA exclusivement via @hakit** derrière un seam `src/hakit/` ; le média caméra passe par `useCamera` (`@hakit/core`), **sans** helper `src/media/` : l'exception AD-2 reste inutilisée (constat de la story 4.2, 2026-11-26). Seul le chargement HTTP d'URLs **signées par HA** a lieu hors WebSocket (`<img>`, `<video>`, `hls.js`) (AD-2). _(SCP 2026-11-27)_
 - **Autorité d'état** via l'abonnement temps réel @hakit ; **aucun cache persistant** de l'état d'entité (AD-3).
 - **Couche « pending »** unique par `entity_id`, last-command-wins, bornée/expirante (AD-11).
 - **Actions optimistes + convergence vers la cible** ; états transitionnels (volet opening/closing, clim target≠current) ≠ échec ; modèle par domaine + timeout (AD-5).
@@ -59,7 +59,7 @@ _(from Architecture Spine — AD-1 … AD-11)_
 - **Auth** = long-lived token gitignoré injecté au runtime (jamais bundlé) / session HA si servi depuis HA (AD-8).
 - **Déploiement** statique servi **depuis HA** (add-on/ingress ou `www`), même origine ; **PWA** cache l'app-shell (NFR1), données toujours live (AD-9).
 - **Kiosque** = PWA (ajout écran d'accueil) + **Guided Access** iOS (setup iPad manuel).
-- **Modèle d'écran** : accueil composé + pages profondes **Caméras** et **Détail de pièce** (AD-10).
+- **Modèle d'écran** : accueil par domaine + pages profondes d'**un seul niveau** : Pièce, Lumières, Volets, Automatisations, Caméras, Tesla, et les pages déjà livrées (Aspirateur, Clim, Courses, Météo, Électricité, Agenda) (AD-10). _(SCP 2026-11-27)_
 
 ### UX Design Requirements
 
@@ -75,7 +75,7 @@ UX-DR7: Composant **Bouton scène** — héros (proéminence IA sur l'accueil).
 UX-DR8: Composant **Barre supérieure** — heure + **Armer/Désarmer** (état par **texte + icône cadenas**, pas couleur seule) + entrée **Caméras**.
 UX-DR9: Composant **Toast Undo** — 6-8 s, « Annuler » ≥52px, compte à rebours visible (NFR6).
 UX-DR10: **Pattern d'état obsolescence** — pill « Hors ligne » **primaire** + valeur lisible (`stale-text`), jamais de blanc (NFR4/AD-6).
-UX-DR11: **Écran d'accueil** (paysage) — zones : barre · **Scènes (proéminence)** · Ambiance · Éclairage · Volets · Climatisation.
+UX-DR11: **Écran d'accueil — direction B « par domaine »** (2026-11-26, `ux-designs/ux-home-dashboard-2026-11-26/inputs/mock-accueil-v3-et-details.html`) : barre (horloge + 5 puces) puis **trois colonnes** ≈ 312 / 1fr / 292 px. Gauche = Ambiance (clim + 4 pièces) puis tuiles Lumières | Volets ; centre = Scènes (grille 2×3) puis Automatisations ; droite = Tesla, Extérieur, puis « Maison » (Aspirateur, Courses, Arrosage). Remplace le regroupement par étage (TD-8). _(SCP 2026-11-27)_
 UX-DR12: **Page Caméras** (live + historique).
 UX-DR13: **Page Détail de pièce** (tous les appareils + historique capteurs, ouverte depuis une carte de pièce).
 UX-DR14: **Plancher d'accessibilité (NFR2)** — cibles minimales, **état jamais porté par la couleur seule**, tabular-nums, contraste sur fond sombre.
@@ -92,8 +92,9 @@ FR4: Epic 2 — Volets ouvrir/fermer + position %
 FR5: Epic 3 — Scènes mixtes (lumières + volets + clim)
 FR6: Epic 2 — Climatisation étage (on/off, consigne, mode)
 FR7: Epic 4 — Armer/désarmer depuis l'accueil
-FR8: Epic 4 — Page Caméras (live + historique, repli snapshots)
-FR9: Epic 1 — Écran d'accueil kiosque (shell ; peuplé au fil des epics)
+FR8: Epic 4 — Page Caméras (live à la demande + historique, Reolink sur batterie)
+FR8b: Epic 4 — Prise d'écran sur détection (story 4.4)
+FR9: Epic 1 — Écran d'accueil kiosque (shell) ; Epic 13 — accueil par domaine (direction B)
 FR10: Epic 2 — Robot aspirateur Roborock (contrôle + état)
 
 ## Epic List
@@ -107,12 +108,13 @@ Infra de contrôle (couche pending, optimiste+convergence, undo) puis les tuiles
 **FRs covered:** FR2, FR3, FR4, FR6, FR10
 
 ### Epic 3: Scènes
+_(Fermé sans implémentation le 2026-11-27 (SCP) : la rangée de scènes est absorbée par la story 13.3, colonne centrale de l'accueil.)_
 L'action-héros : boutons de scène en proéminence sur l'accueil, application en un tap de scènes mixtes (lumières + volets + climatisation) définies dans HA, avec undo. Après cet epic, « Petit déjeuner » et « Bonne nuit les petits » se déclenchent d'un doigt.
 **FRs covered:** FR5
 
 ### Epic 4: Sécurité & caméras
-Armer/désarmer la surveillance depuis l'accueil (état par texte+icône) et page Caméras dédiée (vue live + historique, repli snapshots si le live Arlo via HA n'est pas fiable). Après cet epic, la maison s'arme et les caméras se consultent.
-**FRs covered:** FR7, FR8
+Armer/désarmer la surveillance depuis l'accueil (état par texte+icône), page Caméras dédiée (direct à la demande + historique, caméras Reolink sur batterie) et prise d'écran sur détection (4.4). Après cet epic, la maison s'arme et les caméras se consultent.
+**FRs covered:** FR7, FR8, FR8b
 
 ### Epic 5: Détail de pièce
 Page d'approfondissement par pièce : tous les appareils de la pièce + historique des capteurs, ouverte en tapant une carte de pièce. Après cet epic, chaque pièce a sa vue complète.
@@ -285,6 +287,8 @@ So that j'ajuste l'ambiance lumineuse.
 
 ### Story 2.5: Volets — ouvrir/fermer & position
 
+_(Remplacée par la story 13.5 le 2026-11-27 (SCP) : même besoin, nouvelle surface, tuile de résumé + page `/volets`. Texte conservé pour l'historique.)_
+
 As a Florian,
 I want ouvrir/fermer et positionner les volets par pièce et par groupe,
 So that je gère la lumière et l'intimité.
@@ -325,6 +329,8 @@ So that je pilote le Roborock sans ouvrir son app.
 **Then** la commande HA correspondante s'exécute, en optimiste + convergence (AD-5)
 
 ## Epic 3: Scènes
+
+_(Fermé sans implémentation le 2026-11-27 (SCP) : absorbé par la story 13.3. Texte conservé pour l'historique.)_
 
 L'action-héros : déclencher des routines mixtes d'un doigt.
 
@@ -370,9 +376,9 @@ So that je vois ce qui se passe chez moi.
 
 **Acceptance Criteria:**
 
-**Given** l'entrée « Caméras » de la barre supérieure
-**When** je l'ouvre
-**Then** une page dédiée affiche les flux **live** Arlo, routés par le **helper média unique** (seule exception à AD-2) (FR8, UX-DR12)
+**Given** la carte « Extérieur » de l'accueil (UX-DR39)
+**When** je la touche
+**Then** `/cameras` affiche un aperçu chargé une fois par caméra et le **direct au toucher**, via `useCamera` (`@hakit/core`) ; une seule caméra en direct ; arrêt automatique (60 s, veille, sortie de la page) (FR8, UX-DR12) _(amendé SCP 2026-11-27 : ni Arlo, ni entrée de barre, ni helper `src/media/`)_
 
 **Given** un flux live indisponible/instable [À RISQUE]
 **When** le live échoue
@@ -391,6 +397,30 @@ So that je consulte ce qui s'est passé.
 **Then** les événements récents sont listés/consultables (FR8)
 **And** un événement/flux obsolète relève du pattern d'obsolescence (AD-6)
 
+### Story 4.4: Prise d'écran sur détection
+
+_Ajoutée le 2026-11-27 (SCP). Règles proposées en séance, **à valider en create-story**._
+
+As a Florian,
+I want qu'une caméra qui détecte une personne vienne en plein écran sur le kiosque,
+So that je vois qui est à la porte ou dans le jardin sans rien toucher.
+
+**Acceptance Criteria:**
+
+**Given** `binary_sensor.<caméra>_personne` passe à `on` (jamais `_mouvement` ni `_animal` : chats, vent, phares)
+**When** l'écran n'a pas été touché depuis 15 s
+**Then** le direct de cette caméra prend l'écran, avec « En direct », l'heure de détection, un compte à rebours visible et « Fermer » en 56 px ; retour automatique à la page précédente 30 s après la fin de la détection (FR8b)
+
+**Given** l'écran touché depuis moins de 15 s
+**When** une personne est détectée
+**Then** un **bandeau** « Personne à l'Entrée · Voir » s'affiche au lieu du plein écran (Nielsen 3)
+
+**Given** une prise d'écran fermée à la main
+**When** la même caméra détecte à nouveau dans les 2 min
+**Then** bandeau seulement (anti-rafale)
+
+> **Task 0 (hors-repo) :** écran toujours allumé (Accès guidé + verrouillage automatique « Jamais ») : une page web ne peut pas rallumer l'iPad. « Revoir le passage » relève de 4.3.
+
 ## Epic 5: Détail de pièce
 
 Vue complète par pièce.
@@ -406,6 +436,7 @@ So that je gère une pièce sans chercher ses tuiles sur l'accueil.
 **Given** une carte de pièce sur l'accueil
 **When** je la tape
 **Then** une page dédiée s'ouvre (navigation peu profonde, un niveau) avec **tous les appareils de la pièce** (lumière, volet, capteurs…) réutilisant les widgets existants (UX-DR13, AD-10)
+**And** la mise en page suit la maquette « Page Pièce » (`mock-accueil-v3-et-details.html`) : valeurs avec écart à la référence et tendance en tête (UX-DR34), appareils de la pièce à droite ; les pièces sans capteur Netatmo (Bureau, Salle à manger, Cuisine) n'ont pas de page Pièce _(amendé SCP 2026-11-27)_
 **And** un retour « ‹ Accueil » ramène à l'écran d'accueil
 
 ### Story 5.2: Détail de pièce — historique capteurs
@@ -418,7 +449,7 @@ So that je vois l'évolution de la température/CO₂/humidité.
 
 **Given** la page Détail de pièce
 **When** je la consulte
-**Then** l'historique (température, CO₂, humidité) de la pièce est affiché (courbes)
+**Then** l'historique (température, CO₂, humidité) de la pièce est affiché (courbes), avec la ligne de **consigne** (étage) ou d'**objectif 20°** (Salon) et le seuil CO₂ de 1000 ppm _(amendé SCP 2026-11-27)_
 **And** une série indisponible relève du pattern d'obsolescence (AD-6)
 
 ## Epic 6: Maison & coordination
@@ -536,7 +567,7 @@ FR-5: **Refléter les ajouts multi-canaux NutriClaude** — un Article ajouté h
 
 _(Feature Arrosage — HA-natif)_
 
-FR-6: **Tuile Arrosage (barre supérieure)** — une tuile plante dans `TopBarSlots` affiche un **niveau de remplissage** reflétant l'état HA (**vide** = à faire, **plein** = fait) ; état jamais porté par la couleur seule ; obsolescence → AD-6.
+FR-6: **Tuile Arrosage (carte « Maison » de l'accueil)** — la tuile plante quitte `TopBarSlots` (décision 2026-11-26, SCP 2026-11-27) et rejoint Aspirateur et Courses dans la carte « Maison » ; elle affiche un **niveau de remplissage** reflétant l'état HA (**vide** = à faire, **plein** = fait) ; état jamais porté par la couleur seule ; obsolescence → AD-6.
 FR-7: **Marquer « arrosé »** — tap (≥ 56px) → **service HA** (`counter.increment` ou bascule `input_boolean`) ; la tuile **reflète** le compteur (pattern **reflect-only** des tortues, pas d'optimiste) ; au **quota atteint** le geste est **désactivé**.
 FR-8: **Reset quotidien (dépendance HA)** — le reset à minuit vit dans une **automation HA** ; l'app ne planifie rien ; création compteur + automation = **Task 0 HA** (hors app).
 
@@ -556,11 +587,17 @@ FR-A4 _(transverse)_: **Lecture par requête HA** — les plages viennent de **`
 
 _(Feature Tesla — HA-natif, intégration Tesla Fleet ; ajouté 2026-10-03)_
 
-FR-T1: **Tesla en un coup d'œil (accueil)** — une tuile dans la rangée RDC (5ᵉ colonne, UX-DR32) donne **niveau de batterie, autonomie, état de recharge** et ne parle de verrou, portières, vitres ou coffres **que s'ils sont anormaux** ; **lecture seule** ; tap → page `/tesla`.
+FR-T1: **Tesla en un coup d'œil (accueil)** — une **carte en colonne droite** (UX-DR38, SCP 2026-11-27) donne **niveau de batterie, autonomie, état de recharge** (fin, limite, puissance) et la température de l'habitacle, et ne parle de verrou, portières, vitres ou coffres **que s'ils sont anormaux** ; **lecture seule** ; tap → page `/tesla`.
 FR-T2: **Page détail `/tesla`** — trois cartes **Recharge / Confort / État**, sans scroll ; lecture seule en 12.1, contrôles ajoutés par 12.2-12.4.
-FR-T3: **Préconditionnement** — climatisation (marche/arrêt + consigne), dégivrage, sièges avant et volant chauffants, pilotés depuis `/tesla` avec un état intermédiaire **« réveil de la voiture »** (AD-19).
+FR-T3: **Préconditionnement** — climatisation (marche/arrêt + consigne), dégivrage, sièges avant et volant chauffants, pilotés depuis `/tesla` **et, pour la clim de l'habitacle, depuis la carte de l'accueil** (consigne choisie localement, **un seul envoi** au toucher « Lancer la clim à N° », pour un seul réveil) avec un état intermédiaire **« réveil de la voiture »** (AD-19).
 FR-T4: **Recharge** — limite de recharge **par paliers** et marche/arrêt de la recharge, depuis `/tesla` (AD-19).
 FR-T5 _(transverse)_: **Gestes exclus du kiosque** — klaxon, appel de phares, « faire péter », HomeLink, **conduite sans clé**, ouverture des coffres, de la trappe et des vitres, **déverrouillage**, lecteur multimédia, mise à jour logicielle : **non mappés**, donc impossibles par construction. Raison : écran mural partagé, accessible aux enfants, sans undo possible sur ces gestes (un coffre avant ouvert ne se referme pas à distance ; la conduite sans clé autorise un démarrage sans téléphone). Décision Florian 2026-10-03.
+FR-H1: **Ambiance à tendance** — chaque pièce Netatmo montre sa température colorée selon l'écart à sa référence (consigne de la clim pour l'étage, **objectif fixe 20° pour le Salon**), l'écart en texte (« +1,6° / clim »), une flèche de tendance sur 1 h, et le CO₂ coloré (seuils 1000/2000) avec sa flèche. _(SCP 2026-11-27)_
+FR-H2: **Scènes** — une rangée de scènes HA déclenchées d'un toucher, avec undo (transfert de FR5 / Epic 3). _(SCP 2026-11-27)_
+FR-H3: **Automatisations** — les automatisations choisies montrent leur prochaine exécution et se **suspendent / réactivent** depuis le kiosque ; elles ne se modifient que dans HA. _(SCP 2026-11-27)_
+FR-H4: **Lumières** — tuile de résumé (« N allumées » + « Tout éteindre ») et page `/lumieres` : 7 pièces par étage, allumer/éteindre, paliers d'intensité, teintes si supportées, commande par étage. _(SCP 2026-11-27)_
+FR-H5: **Volets** — tuile de résumé (« N ouverts » + « Tout fermer ») et page `/volets` : 7 pièces par étage, ▼ ■ ▲, position, commande par étage et pour toute la maison, avec undo. _(SCP 2026-11-27)_
+FR-E5: **Répartition heures creuses / pleines** — sur `/electricite`, part en kWh et en coût de chaque période, pour le jour ou le mois affiché. _(SCP 2026-11-27)_
 
 ### Non-Functional Requirements
 
@@ -596,18 +633,25 @@ UX-DR18: **Token `accent-courses = #ff6faf` (rose)** — accent neuf, **non-vert
 UX-DR19: **Tuile Courses (accueil)** — tuile givrée `{components.device-tile}`, teintée `accent-courses` si liste non vide ; **grand compteur** N (tabular-nums) + « à acheter » ; **aperçu des derniers Articles** + **provenance** (qui + horodatage relatif) ; chevron → détail. Obsolescence = `{components.device-tile-stale}` (bordure dashed + pill « Hors ligne » + dernier compteur), **jamais de blanc ni de spinner**. Placement = tuile de **coordination** groupée avec l'Ambiance.
 UX-DR20: **Page détail Courses (`/courses`)** — en-tête fil d'Ariane + **chip « N à acheter · M pris »** (tabular-nums) + bouton **« Vider le panier »** ; corps **groupé par Rayon** (`{components.section-card}`, en-tête restant/total) ; **scroll vertical toléré** (exception no-scroll pour page profonde) ; **ligne d'Article** = case ≥48px + libellé + quantité/unité + provenance ; Articles **pris** barrés en section « panier » ; **`{components.undo-toast}`** sur vider ; stale → interactions destructives désactivées. **Retrait de la barre « voix » du mock**.
 UX-DR21: **Provenance** = **personne** (`added_by`, prénom `display_name`) + **icône recette** si `recipe_id` ; **pas** de badge canal voix/note (correction du mock) ; **pas d'avatar** en v2.
-UX-DR22: **Tuile Arrosage (barre supérieure)** — **clone du moule `TurtleTile`** (Story 6.3) avec `maximum: 1`, dans `TopBarSlots` ; état = **niveau de remplissage** bas→haut (vide→plein) + icône plante lisible, **pas de texte de statut**, `aria-label` ; geste **≥56px** si `!done && !stale` → service HA ; **disabled** à plein jusqu'au reset ; **reflect-only** (pas d'optimiste) ; obsolescence → non-interactive.
+UX-DR22: **Tuile Arrosage (carte « Maison »)** — **clone du moule `TurtleTile`** (Story 6.3) avec `maximum: 1`, **retirée de `TopBarSlots`** le 2026-11-27 (SCP, la barre passe à 5 puces) et dimensionnée comme ses voisines Aspirateur / Courses ; état = **niveau de remplissage** bas→haut (vide→plein) + icône plante lisible, **pas de texte de statut**, `aria-label` ; geste **≥56px** si `!done && !stale` → service HA ; **disabled** à plein jusqu'au reset ; **reflect-only** (pas d'optimiste) ; obsolescence → non-interactive.
 UX-DR23: **Micro-tuiles Consommation (`TopBarSlots`)** — moule météo/tortue/plante, chip **neutre** (pas d'accent device). **Anatomie (variante B)** : icône + **coût du jour affiché** (€, tabular-nums) en **valeur héros** + **sous-ligne conso** (kWh / m³ sur la tuile) **+ libellé daté quand le jour n'est pas aujourd'hui** (UX-DR30) ; pill d'état HC/HP à droite (élec). **Au tap** : ~~popover tarifaire~~ → **page détail `/electricite`** (décision Florian 2026-07-23, Story 9.1) = coût + conso du jour affiché, **les deux prix** (HC & HP) avec le **tarif appliqué marqué** + la **prochaine bascule** (« passage en pleines à HH:MM »). **Obsolescence** = dernière valeur connue ; **pill « Hors ligne · HH:MM » sur la page détail**, atténuation seule sur la chip (règle de famille 9.1/10.1 : pas de pill sur la chip), bordure dashed `{colors.stale}`, **jamais de blanc ni de spinner** (AD-6) ; pour une source J-1, l'horodatage est celui de la **requête**, pas d'un relevé (AD-17). _(Amendé 2026-09-25.)_ **Densité (à trancher au build)** : selon l'espace réel des autres slots, **1 chip « Conso » fusionnée** (élec+eau) **ou 2 chips distinctes** ; libellé période responsive (« Creuses/Pleines » si place, « HC/HP » compact sinon).
 UX-DR24: **Indicateur Heures Creuses/Pleines** — **icône lune (Creuses) / soleil (Pleines) + libellé**, sur **pill neutre sans teinte sémantique** : le **vert est proscrit** (réservé sécurité, UX-DR18) et la palette d'accents est saturée → l'état est porté par **icône + mot**, jamais la couleur (UX-DR14). Le **tarif appliqué** au coût **suit la période courante**. **Pas de nouvel accent** de domaine.
-UX-DR25: **Budget vertical de l'accueil — contrainte dure, mesurée (2026-07-27).** À 1024×748, il reste **179px** libres sous la dernière rangée. Une rangée standard coûte **~265px** (titre + gaps + tuile de 225) : **une 3ᵉ rangée standard ne rentre pas**. Toute surface ajoutée à l'accueil choisit entre — (a) **micro-tuile en barre supérieure** (5ᵉ élément ; seuil signalé comme déclencheur de dette collision en Story 9.1), (b) **5ᵉ colonne** dans une rangée (les tuiles passent de 237 à ~190px de large, toutes, y compris celles qui vont bien), (c) **bande compacte sans titre, sous 165px**. Ce budget est **partagé** avec les epics 3, 4 et 5 à venir : le premier servi le consomme. Aucun test automatisé ne garde cet invariant (TD-9) — la vérification est visuelle, sur l'appareil.
+UX-DR25: **Budget vertical de l'accueil — contrainte dure** _(réécrit SCP 2026-11-27)_. 748 px − padding 48 − barre 56 − gap 14 = **~630 px par colonne**. Chaque colonne de la direction B (UX-DR11) est mesurée séparément ; une carte qui dépasse sa colonne se résume (ligne compacte) au lieu de pousser. Mesure gardée par un **test** (TD-9, payé en 13.1), plus seulement par la preuve iPad. _Ancienne version (2026-07-27, rangées par étage) : 179 px libres, une 3ᵉ rangée ne rentrait pas._
 UX-DR26: **Couleur de calendrier jamais seule.** Si les événements sont teintés par calendrier, la distinction porte **aussi** un libellé ou un glyphe (instancie UX-DR14). Le filtre affiche le **nom** du calendrier, pas une pastille de couleur seule.
 UX-DR27: **Agenda vide = un rendu, pas du vide.** « Aucun événement aujourd'hui » est un état à part entière — jamais un blanc ni un spinner (AD-6/NFR4) — et la surface conserve **la même empreinte** qu'avec des événements, pour éviter le saut de mise en page au chargement (mêmes hauteurs de lignes fixes que les cartes de pièce, Story 1.5).
 UX-DR28: **Agenda sur l'accueil = micro-tuile « prochain rendez-vous ».** Décidé par Florian le 2026-07-27 sur maquettes (`ux-designs/ux-home-dashboard-2026-07-27/inputs/mock-agenda-approches.html`, approche A). L'accueil ne répond qu'à **une** question — *qu'est-ce qui arrive ensuite ?* : libellé **PROCHAIN**, heure (tabular-nums), **délai relatif** (« dans 4h »), titre tronqué sur une ligne. Le libellé est **obligatoire** — une icône calendrier seule serait du *mystery meat*. Moule `TopBarSlots`, **hauteur 52px** identique aux 4 micro-tuiles existantes (mesuré sur maquette) : **coût nul sur la grille**, les 179px de UX-DR25 restent intacts. **Écartées :** la tuile-journée en 5ᵉ colonne (toute la rangée RDC tombe de 237 à 187px, sparklines −21% — régression sur des tuiles qui allaient bien) et la bande temporelle pleine largeur (consomme la totalité du budget vertical, moule sans précédent dans le code). **Réversible :** passer de A à B ou C ne jette rien, le chemin de lecture (AD-17) est identique dans les trois.
 UX-DR29: **Page `/agenda` — jour, semaine en 7 rangées, mois en grille 7×6.** Mesuré sur maquette (`mock-agenda-detail.html`) : le chrome (barre 52 + fil d'Ariane 34 + rangée de contrôle 52 + paddings et gaps) laisse **~524px** de grille. **Mois** = 42 cellules de **134×79px** portant le numéro du jour, **2 puces d'événement** et un « +N » — vérifié sans débordement sur 4 cellules denses. **Semaine** = **7 rangées** de ~70px, **pas 7 colonnes** : à 134px de large une colonne-jour tronque tout, alors qu'en rangée chaque jour porte son nom, sa date et ses événements en clair. **Bascule et filtres partagent une seule rangée** (52px au lieu de 108) — c'est ce qui rend le mois respirable. Un calendrier masqué reste **visible et rappelable** (Nielsen 3), signalé par **trois** marques simultanées : bordure pointillée, texte barré, pastille grisée (jamais la couleur seule, UX-DR14/UX-DR26).
 UX-DR30: **Donnée différée = valeur datée.** Toute valeur qui n'est **pas** celle d'aujourd'hui porte **sa date dans son libellé** — « Hier · mer. 24 », « Avant-hier · mar. 23 » — jamais un chiffre nu qu'on lirait comme courant. Le libellé suit le jour réellement affiché (le **dernier jour complet disponible**), pas un jour calendaire supposé. L'absence de tout jour disponible est un **état rendu** (« Pas encore de relevé »), même empreinte que la version peuplée (UX-DR27). Instancie UX-DR14 (le sens ne repose jamais sur une seule modalité) pour la dimension temporelle. _(Ajouté 2026-09-25, Story 9.4 — une durée ou un coût périmé est indiscernable d'un chiffre frais, leçon AD-18b.)_
 UX-DR31: **Page `/electricite` navigable — même moule que `/agenda` (UX-DR29).** Une **rangée de contrôle unique de 52px** sous « ‹ Accueil » : bascule **Jour / Mois**, flèches **‹ ›**, rappel de période en mots, bouton de retour **« Dernier relevé »** — pas « Aujourd'hui » (il n'existe pas pour une source J-1, UX-DR30), pas « Hier » (faux avant l'import du matin). L'ancrage ne dépasse **jamais** le dernier jour complet ni le mois en cours ; un contrôle en butée reste **actif et idempotent**, jamais `disabled` (précédent 6.1/10.2). Les **variations** (vs mois précédent, vs même mois l'an dernier) sont des pourcentages **signés en mots et en chiffres** (« vs août : conso +12 % · coût +9 % ») — jamais la couleur seule (UX-DR14) ; une référence absente ou nulle rend « — », jamais 0 (AD-16). Le mois en cours porte « à date (N j) » dans son titre. _(Ajouté 2026-09-27, Story 9.5.)_
-UX-DR32: **Tuile Tesla — 5ᵉ colonne de la rangée RDC.** Décidé par Florian le 2026-10-03 (option B) : la rangée RDC passe de 4 à 5 tuiles (Salon · Aspirateur · Courses · Bureau · **Tesla**), donc d'environ **237 à 190px** de large pour **toutes** ses tuiles ; l'étage reste à 4. La barre supérieure n'est **pas** touchée (déjà saturée, 6 éléments). Coût assumé : c'est l'option écartée pour l'agenda en 10.1 (sparklines −21 %, mesuré en 10.1) ; **preuve sur l'iPad obligatoire** (TD-9). Anatomie : en-tête « Tesla » ; **valeur héros = niveau de batterie** (tabular-nums) ; autonomie en km **entiers** ; une ligne d'**état de recharge en mots** (« Débranchée », « En charge · pleine à 6 h 40 », « Charge terminée ») ; une ligne d'**alerte seulement si anormal** (« Non verrouillée », « Portière ouverte », « Vitre ouverte », « Coffre ouvert ») — rien quand tout va bien (Nielsen 8) ; pied **« En ligne »** ou **« Endormie · depuis HH:MM »** (AD-19a). Lecture seule : **aucun bouton sur la tuile**, la tuile entière ouvre `/tesla`.
+UX-DR32: _(Remplacé par UX-DR38 le 2026-11-27, SCP : la Tesla quitte la 5ᵉ colonne RDC pour une carte en colonne droite.)_ ~~**Tuile Tesla — 5ᵉ colonne de la rangée RDC.** Décidé par Florian le 2026-10-03 (option B) : la rangée RDC passe de 4 à 5 tuiles (Salon · Aspirateur · Courses · Bureau · **Tesla**), donc d'environ **237 à 190px** de large pour **toutes** ses tuiles ; l'étage reste à 4. La barre supérieure n'est **pas** touchée (déjà saturée, 6 éléments). Coût assumé : c'est l'option écartée pour l'agenda en 10.1 (sparklines −21 %, mesuré en 10.1) ; **preuve sur l'iPad obligatoire** (TD-9). Anatomie : en-tête « Tesla » ; **valeur héros = niveau de batterie** (tabular-nums) ; autonomie en km **entiers** ; une ligne d'**état de recharge en mots** (« Débranchée », « En charge · pleine à 6 h 40 », « Charge terminée ») ; une ligne d'**alerte seulement si anormal** (« Non verrouillée », « Portière ouverte », « Vitre ouverte », « Coffre ouvert ») — rien quand tout va bien (Nielsen 8) ; pied **« En ligne »** ou **« Endormie · depuis HH:MM »** (AD-19a). Lecture seule : **aucun bouton sur la tuile**, la tuile entière ouvre `/tesla`.~~
 UX-DR33: **Page `/tesla` — trois cartes, zéro scroll.** Fil d'Ariane « ‹ Accueil · Tesla » + rappel de fraîcheur (AD-19a) dans la même rangée ; puis **Recharge** (niveau, autonomie, état, limite, puissance, vitesse, énergie ajoutée, fin de charge, câble), **Confort** (températures intérieure/extérieure, climatisation et consigne, dégivrage, sièges, volant), **État** (verrou, sentinelle, portières, vitres, coffres, trappe, « À la maison » / « Hors de la maison »). En 12.1, les états de confort s'affichent en **texte**, jamais sous une forme qui ressemble à un interrupteur (Nielsen 4 : ce qui a l'air touchable doit l'être). Un champ **sans objet** (fin de charge hors charge) rend « — », jamais « Hors ligne » : seule l'entité héros (niveau de batterie) décide de l'obsolescence de la surface.
+UX-DR34: **Ligne de pièce (Ambiance)** — nom + icône (lit / canapé) ; à droite la température (24–26 px, tabular-nums) colorée selon l'écart (±0,5° neutre ; +0,5 à +2° `t-warm` ; > +2° `t-hot` = `security-alert` ; < −0,5° `t-cool`) + flèche ↑→↓ ; en dessous l'écart en texte (« +1,6° / clim », « +1,4° / obj. 20° », « ≈ consigne ») ; pastille CO₂ (ok / warn / alert existants) avec flèche (±100 ppm/h). La couleur n'est jamais seule (UX-DR14). Toucher → page Pièce. _(SCP 2026-11-27)_
+UX-DR35: **Tuiles de résumé Lumières / Volets** — accent du domaine, « N allumées » / « N ouverts », **un** bouton d'action groupée (« Tout éteindre » / « Tout fermer », undo), le reste de la tuile ouvre la page. Pages `/lumieres` et `/volets` : grille 4 colonnes, rangée RDC puis rangée Étage, 4ᵉ case de l'étage = commande « Tout l'étage » ; 56 px pour Gaspard et Nathan. _(SCP 2026-11-27)_
+UX-DR36: **Scènes** — boutons de 76 px, icône + nom ; **Automatisations** — ligne icône + nom + prochaine exécution en mots + pastille « Active / Suspendue » (≥ 44 px, état en mots). Page `/automatisations` : une phrase par automatisation, et ce que fait chaque scène. _(SCP 2026-11-27)_
+UX-DR37: **Icônes** — SVG inline au trait, `currentColor`, **toujours avec un libellé** ; aucun emoji dans l'interface. _(SCP 2026-11-27)_
+UX-DR38: **Carte Tesla (accueil, colonne droite)** — niveau (30 px) + autonomie + état de recharge ; barre de niveau avec repère de limite ; « Pleine à HH:MM · lim. N % » ; ligne Habitacle (dedans / dehors) + −/+ local + bouton « Lancer la clim à N° » (52 px) ; états réveil / en marche / échec en mots ; alerte verrou/portières/vitres/coffres **seulement si anormale** ; pied « En ligne » / « Endormie · depuis HH:MM » (AD-19a). _(SCP 2026-11-27, remplace UX-DR32)_
+UX-DR39: **Carte Extérieur** — une ligne par caméra : nom, état (« Calme · dernier passage HH:MM »), batterie ; **aucune image** sur l'accueil (batterie) ; toucher → `/cameras`. _(SCP 2026-11-27)_
+UX-DR40: **Camembert heures creuses / pleines** — donut à 2 parts, tokens `tariff-creuses` / `tariff-pleines`, **étiquettes directes** (kWh, part, coût) + une phrase de conclusion ; légende par nom. Validateur : séparation CVD OK (ΔE 9,8 protan), luminosité hors plage pour fond sombre → les étiquettes directes sont obligatoires. _(SCP 2026-11-27)_
 
 ### FR Coverage Map (v2)
 
@@ -627,11 +671,17 @@ FR-A1: Epic 10 — Prochain rendez-vous sur l'accueil (micro-tuile, lecture HA p
 FR-A2: Epic 10 — Page détail Agenda (bascule Jour / Semaine / Mois)
 FR-A3: Epic 10 — Filtre par calendrier
 FR-A4: Epic 10 — Lecture par requête `calendar.get_events` (transverse)
-FR-T1: Epic 12 — Tesla en un coup d'œil (tuile RDC, lecture)
+FR-T1: Epic 12 — Tesla en un coup d'œil (carte colonne droite, lecture)
 FR-T2: Epic 12 — Page détail `/tesla` (lecture en 12.1)
 FR-T3: Epic 12 — Préconditionnement (commande à réveil, AD-19)
 FR-T4: Epic 12 — Recharge (limite par paliers, marche/arrêt)
 FR-T5: Epic 12 — Gestes exclus du kiosque (transverse)
+FR-E5: Epic 9 — Répartition heures creuses / pleines (story 9.6)
+FR-H1: Epic 13 — Ambiance à tendance
+FR-H2: Epic 13 — Scènes (ex-FR5 / Epic 3)
+FR-H3: Epic 13 — Automatisations (suspendre / réactiver)
+FR-H4: Epic 13 — Lumières (résumé + page)
+FR-H5: Epic 13 — Volets (résumé + page, ex-story 2.5)
 
 ## Epic List (v2)
 
@@ -645,15 +695,19 @@ Le kiosque devient la **vitre read-write** de la liste de courses du foyer : voi
 
 ### Epic 9: Consommation — flux élec & eau (coup d'œil coûts)
 Des **micro-tuiles** dans la barre supérieure (moule météo/tortue/plante, Story 6.4) qui reflètent en lecture seule la **conso élec & eau** depuis HA et en donnent le **coût du dernier jour disponible** — **hier** pour Linky (donnée J-1, statistiques HA, Story 9.4), le jour courant si un capteur temps réel existe — avec l'**état heures creuses/pleines**. Purement **HA-natif read-only** (Story 1.5 comme précédent), *reflect-only*, **zéro nouveau backend** si les capteurs HA existent. Après cet epic, Florian voit d'un coup d'œil ce que consomment élec & eau, à quel tarif, sans quitter l'accueil.
-**FRs covered:** FR-E1, FR-E2, FR-E3, FR-E4
+**FRs covered:** FR-E1, FR-E2, FR-E3, FR-E4, FR-E5
 
 ### Epic 10: Agenda — coup d'œil sur la journée
 Les événements **Google Calendar** du foyer, reflétés depuis HA en lecture seule : le **prochain rendez-vous** en micro-tuile sur l'accueil (UX-DR28), et une **page profonde jour / semaine / mois** avec un **filtre par calendrier**. HA-natif de bout en bout (intégration Google côté HA, **aucun secret côté kiosque**, aucun second seam) — mais un **mode de lecture neuf** : la plage vient d'un **service à réponse** (`calendar.get_events`, AD-17), pas d'un état d'entité. Après cet epic, Florian sait ce qui l'attend en passant dans la cuisine, et déplie sa journée, sa semaine ou son mois d'un tap.
 **FRs covered:** FR-A1, FR-A2, FR-A3, FR-A4
 
 ### Epic 12: Tesla — état et préconditionnement
-La **Tesla Model 3** du foyer, garée sur le parking privé avec sa borne, reflétée depuis HA (intégration **Tesla Fleet**, commandes fonctionnelles) : une **tuile en 5ᵉ colonne** de la rangée RDC qui répond à « branchée ? chargée ? » sans ouvrir l'appli Tesla, une **page `/tesla`**, puis les gestes **réversibles** — préchauffer, dégivrer, régler la recharge. Les gestes à conséquence irréversible ou dangereuse depuis un écran partagé sont **exclus par construction** (FR-T5). Nouveauté technique : une source qui **dort** (AD-19). Après cet epic, Florian sait en passant dans la cuisine si la voiture sera prête, et la préchauffe d'un geste les matins d'hiver.
+La **Tesla Model 3** du foyer, garée sur le parking privé avec sa borne, reflétée depuis HA (intégration **Tesla Fleet**, commandes fonctionnelles) : une **carte en colonne droite** de l'accueil (UX-DR38, SCP 2026-11-27) qui répond à « branchée ? chargée ? » sans ouvrir l'appli Tesla, une **page `/tesla`**, puis les gestes **réversibles** — préchauffer, dégivrer, régler la recharge. Les gestes à conséquence irréversible ou dangereuse depuis un écran partagé sont **exclus par construction** (FR-T5). Nouveauté technique : une source qui **dort** (AD-19). Après cet epic, Florian sait en passant dans la cuisine si la voiture sera prête, et la préchauffe d'un geste les matins d'hiver.
 **FRs covered:** FR-T1, FR-T2, FR-T3, FR-T4, FR-T5
+
+### Epic 13: Accueil par domaine (direction B)
+Refonte de l'accueil décidée par Florian le 2026-11-26 sur maquettes (`ux-designs/ux-home-dashboard-2026-11-26/`) : trois colonnes par domaine (Ambiance · scènes & automatisations · Tesla / Extérieur / Maison) au lieu des rangées par étage, pour accueillir caméras, Tesla, lumières, volets, scènes et automatisations **sans scroll**. Après cet epic, chaque appareil des 7 pièces est atteignable en un toucher (résumé) ou deux (page). Créé par SCP 2026-11-27.
+**FRs covered:** FR9 (refonte), FR-H1, FR-H2, FR-H3, FR-H4, FR-H5
 
 ## Epic 7: Arrosage des plantes
 
@@ -958,6 +1012,23 @@ So that je sais si ma consommation dérive, et de combien, sans ouvrir l'app Ene
 >
 > **Dépendance :** la 9.4 doit être `done` (existence de `_cost`, preuve device) avant la preuve device de la 9.5 ; le code de 9.5 est codable et testable avant, sur les mêmes mocks.
 
+### Story 9.6: Répartition heures creuses / pleines
+
+_Ajoutée le 2026-11-27 (SCP). Maquette : `ux-designs/ux-home-dashboard-2026-11-26/inputs/mock-details-meteo-elec-agenda.html`._
+
+As a Florian,
+I want voir quelle part de ma conso et de mon coût tombe en heures creuses ou pleines,
+So that je sais si décaler des usages vaut le coup.
+
+**Acceptance Criteria:**
+
+**Given** la page `/electricite` en vue Jour ou Mois
+**When** elle se rend
+**Then** un **donut à 2 parts** (UX-DR40) donne, pour chaque période, les kWh, la part en % et le coût (kWh × prix de la période, `input_number` existants), avec une phrase de conclusion (« les heures pleines pèsent 69 % du coût pour 57 % de la conso »)
+**And** le calcul part des barres horaires **déjà réparties par période** (9.4) : **aucune nouvelle source**
+**And** une heure de période inconnue (historique purgé) est comptée à part (« période inconnue »), jamais attribuée d'office
+**And** page toujours **sans scroll** à 1024×748 sur l'iPad (WebKit)
+
 ### Story 9.3: Micro-tuile Eau (SAUR)
 
 _Clone du patron 9.1, transport HA/SAUR. Reflect-only, AD-16._
@@ -1079,7 +1150,7 @@ La Tesla Model 3 du foyer, HA-natif via l'intégration **Tesla Fleet** (52 entit
 
 > **Task 0 (hors-repo) :** aucune pour l'intégration (Fleet active, clé virtuelle appairée, commandes vérifiées par Florian le 2026-10-03). Les observations de comportement (sommeil, délai de réveil) sont des **Task 0 par story**, parce qu'elles conditionnent chacune un choix différent.
 >
-> **Décisions Florian (2026-10-03) :** placement **B** (UX-DR32) ; gestes exclus (FR-T5) ; parking privé avec borne.
+> **Décisions Florian (2026-10-03) :** ~~placement **B** (UX-DR32)~~ → **carte en colonne droite** (UX-DR38, refonte de l'accueil, SCP 2026-11-27) ; gestes exclus (FR-T5) ; parking privé avec borne.
 
 ### Story 12.1: Tesla en un coup d'œil (tuile + page, lecture)
 
@@ -1093,7 +1164,7 @@ So that je n'ouvre plus l'appli Tesla juste pour vérifier que j'ai pensé à la
 
 **Given** les `entity_id` réels relevés le 2026-10-03, inscrits dans une config dédiée `teslaConfig()` (AD-7, AD-19c)
 **When** l'accueil s'affiche
-**Then** une **tuile Tesla** occupe la **5ᵉ colonne** de la rangée RDC (UX-DR32) et affiche niveau de batterie, autonomie en km entiers et état de recharge en mots — **en lecture seule**
+**Then** une **carte Tesla** occupe la colonne droite de l'accueil (UX-DR38) et affiche niveau de batterie, autonomie en km entiers, état de recharge en mots (fin, limite, puissance) et la température de l'habitacle — **en lecture seule** (le −/+ et « Lancer la clim » arrivent en 12.2) _(amendé SCP 2026-11-27)_
 **And** `climate()` renvoie toujours la clim de l'étage, et **aucune** entité Tesla n'est dans `ENTITIES`
 
 **Given** la voiture endormie (`binary_sensor.parking_tesla_statut` = `off`)
@@ -1131,6 +1202,10 @@ So that la voiture est chaude et le pare-brise dégagé quand je sors.
 **When** la surface se rend
 **Then** retour à l'état confirmé + « Voiture injoignable » en mots (Nielsen 9)
 
+**Given** la carte Tesla de l'accueil (UX-DR38)
+**When** je règle −/+ puis touche « Lancer la clim à N° »
+**Then** **un seul** envoi (consigne + marche), puis réveil → en marche → convergence ; le −/+ n'envoie rien tant que la clim est arrêtée (un cran = pas de réveil) _(ajouté SCP 2026-11-27)_
+
 ### Story 12.3: Régler la recharge
 
 As a Florian,
@@ -1161,3 +1236,94 @@ So that je n'ai pas à redescendre au parking.
 **When** la tuile ou la page se rend
 **Then** un geste **« Verrouiller »** est proposé ; à `locked`, aucun geste n'est proposé — et **aucun chemin** ne mène à `lock.unlock`
 
+## Epic 13: Accueil par domaine (direction B)
+
+Refonte de l'accueil décidée par Florian le 2026-11-26 sur maquettes (`ux-designs/ux-home-dashboard-2026-11-26/`), actée par `sprint-change-proposal-2026-11-27.md`. L'accueil passe du regroupement par étage (TD-8) à trois colonnes par domaine (UX-DR11), pour accueillir caméras, Tesla, lumières, volets, scènes et automatisations sans scroll. Chaque story laisse l'accueil **complet et sans scroll** ; une carte sans source reste masquée.
+
+> **Task 0 (hors-repo) :** 13.3 (liste réelle des `scene.*` / `script.*` / `automation.*` à afficher), 13.4 (entités `light.*` des 7 pièces), 13.5 (entités `cover.*` des 7 pièces). 13.1, 13.2 et 13.6 n'en ont pas. **Ne pas créer une story sur des identifiants supposés** (leçons 9.1 et 11.1).
+
+### Story 13.1: Squelette de l'accueil par domaine
+
+_Tracer bullet : gabarit 3 colonnes avec les contenus existants, arrosage dans « Maison », TD-9 payée._
+
+As a Florian,
+I want l'accueil organisé par domaine,
+So that chaque nouvel appareil a une place sans casser l'écran.
+
+**Acceptance Criteria:**
+
+**Given** l'accueil
+**When** il se rend à 1024×748
+**Then** trois colonnes (UX-DR11) : gauche = clim compacte + 4 lignes de pièce (valeurs actuelles, sans tendance encore) + tuile de résumé Lumières (la lumière du Bureau, seule lumière mappée) ; centre = masqué tant que 13.3 n'est pas livrée ; droite = carte « Maison » (Aspirateur, Courses, Arrosage) ; aucun scroll
+**And** `PlantTile` quitte `TopBarSlots` (la barre passe à 5 puces) et rejoint « Maison » (UX-DR22, FR-6)
+**And** un **test** vérifie que chaque colonne tient dans ~630 px pour le contenu maximal connu (UX-DR25, TD-9)
+**And** TD-8 est clos ; preuve iPad (WebKit) consignée
+
+### Story 13.2: Ambiance à tendance
+
+As a Florian,
+I want voir si une chambre chauffe ou se refroidit, et si l'air se charge,
+So that j'agis avant que ce soit inconfortable.
+
+**Acceptance Criteria:**
+
+**Given** une pièce de l'étage
+**When** la ligne se rend
+**Then** couleur + texte selon l'écart à la consigne de la clim (UX-DR34, FR-H1)
+
+**Given** le Salon
+**When** la ligne se rend
+**Then** la référence est un **objectif fixe de 20°** (nouvelle constante ; la ligne de 26° de la courbe du détail est remplacée)
+
+**Given** l'historique 24 h déjà chargé (`useHistory`)
+**When** la ligne se rend
+**Then** flèche de température (±0,3° sur 1 h) et de CO₂ (±100 ppm sur 1 h) ; tokens `t-warm` / `t-cool` ajoutés à `DESIGN.md` et `index.css`
+
+### Story 13.3: Scènes & automatisations
+
+_Absorbe la story 3.1. Bloquée par Task 0 (liste réelle)._
+
+**Acceptance Criteria:**
+
+**Given** la colonne centrale (UX-DR36)
+**When** je touche une scène
+**Then** l'app invoque la scène HA (AD-4), avec retours transitionnels et undo (Story 2.2) (FR-H2)
+
+**Given** une automatisation affichée
+**When** je touche sa pastille
+**Then** elle passe Suspendue / Active (`automation.turn_off` / `turn_on`, contrôle optimiste AD-5), état en mots, prochaine exécution en mots (FR-H3)
+**And** la page `/automatisations` décrit chaque automatisation en une phrase et ce que fait chaque scène
+
+### Story 13.4: Lumières — tuile de résumé et page `/lumieres`
+
+_Bloquée par Task 0 (entités `light.*`). Réutilise la logique de 2.3/2.4._
+
+**Acceptance Criteria:**
+
+**Given** la tuile de résumé (UX-DR35)
+**When** je touche « Tout éteindre »
+**Then** toutes les lumières s'éteignent avec undo ; le reste de la tuile ouvre `/lumieres` (FR-H4)
+**And** la page présente les 7 pièces par étage ; paliers et teintes **seulement si** `supported_color_modes` le permet ; 56 px pour Gaspard et Nathan
+
+### Story 13.5: Volets — tuile de résumé et page `/volets`
+
+_Remplace la story 2.5. Bloquée par Task 0 (entités `cover.*`)._
+
+**Acceptance Criteria:**
+
+**Given** la tuile de résumé (UX-DR35)
+**When** je touche « Tout fermer »
+**Then** tous les volets se ferment avec undo ; `opening` / `closing` est un état légitime, pas une erreur (AD-5) (FR-H5)
+**And** la page présente les 7 pièces par étage avec ▼ ■ ▲, position, commandes par étage et pour toute la maison ; « Mi-hauteur » / « Lamelles » seulement si le matériel les supporte
+
+### Story 13.6: Pages de la barre dans la grammaire v3 (Météo, Agenda)
+
+**Acceptance Criteria:**
+
+**Given** `/meteo`
+**When** elle se rend
+**Then** min / max marqués sur la courbe 24 h, barre min→max par jour sur l'échelle de la semaine ; fonctions de 6.2 conservées
+
+**Given** `/agenda`
+**When** elle se rend
+**Then** en-tête et événements selon `mock-details-meteo-elec-agenda.html`, **nom** du calendrier sur chaque événement, sans couleur (UX-DR26, décision 2026-07-29) ; fonctions de 10.2 conservées

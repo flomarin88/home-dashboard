@@ -154,6 +154,8 @@ Resolved: eyeballed on the wall iPad against live HA — the lower band fits wit
 
 ## TD-8 — Home regrouped by floor: section chrome reversed + no-scroll at risk until climate is compacted · severity: medium (temporary)
 
+> **Soldée par abandon (SCP 2026-11-27)** : la refonte de l'accueil en direction B « par domaine » (`sprint-change-proposal-2026-11-27.md`, epic 13) supprime le regroupement par étage. Clôture effective à la livraison de la story 13.1.
+
 _Source: U1 rework (2026-07-20) — floor pills replaced by a floor-grouped home
 ("pièce d'abord, étage en en-tête léger"). Intent A of a two-part change._
 
@@ -223,6 +225,7 @@ en reproduisant `main` contraint à 1024×748 dans Chrome._
   l'iPad là où Chrome mesurait 56px de dépassement. WebKit n'a pas remonté le
   débordement des descendants dans le `scrollHeight` d'un `flex-col` +
   `overflow:hidden`. **Ne pas refaire confiance à cette mesure sur ce moteur.**
+- **Payback planifié (SCP 2026-11-27) :** story **13.1** (squelette de l'accueil par domaine) doit poser le test de hauteur par colonne (~630 px, UX-DR25). Conséquence à trancher en create-story 13.1 : un **harnais navigateur** est nécessaire (jsdom ne fait pas de layout). Piste privilégiée : Playwright avec le moteur **WebKit** (le plus proche du kiosque, cf. note d'instrument ci-dessus), à 1024×748 ; il reste un moteur desktop, donc la preuve iPad reste due.
 
 ## TD-10 — Avis react-router non corrigeable par bump · severity: low (non exploitable ici)
 

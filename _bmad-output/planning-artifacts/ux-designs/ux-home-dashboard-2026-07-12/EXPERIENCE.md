@@ -27,10 +27,12 @@ Three surfaces (AD-10 — composed home + deep pages):
 | Surface | Reached from | Purpose |
 |---|---|---|
 | **Home (glanceable)** | kiosk default | One composed screen — status + primary controls + scenes |
-| **Cameras** | top-bar Cameras entry | Deep page — live feeds + history (FR8, `[À RISQUE]`) |
+| **Cameras** | Extérieur card on the home (SCP 2026-11-27) | Deep page — preview + live on demand + history (FR8, Reolink on battery) |
 | **Room detail** | tapping a room card | All of one room's devices + sensor history |
 
-Home zones, top → bottom:
+> **Amendement (SCP 2026-11-27) :** the zones below are superseded by the **direction B « par domaine »** (UX-DR11 in `epics.md`, mockups in `../ux-home-dashboard-2026-11-26/`): top bar (clock + 5 chips), then three columns — Ambiance + Lumières/Volets summaries · Scènes & Automatisations · Tesla / Extérieur / Maison. New one-level pages: Lumières, Volets, Automatisations, Tesla (AD-10). Kept below for history.
+
+Home zones, top → bottom (2026-07-12, superseded):
 
 | Zone | Content |
 |---|---|

@@ -42,7 +42,8 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-07-13
-last_updated: 2026-11-26
+last_updated: 2026-11-27
+# v2m (2026-11-27): correct-course (sprint-change-proposal-2026-11-27.md, approuvée par Florian) — refonte de l'accueil en direction B « par domaine ». Epic 13 ajouté (13.1 squelette, 13.2 ambiance à tendance, 13.3 scènes & automatisations, 13.4 lumières, 13.5 volets, 13.6 pages barre). Epic 3 supprimé (3.1 absorbée par 13.3), story 2.5 supprimée (remplacée par 13.5). Nouvelles 4.4 (prise d'écran sur détection) et 9.6 (camembert HC/HP). 4.2 et 12.1 restent ready-for-dev mais leurs AC de placement sont amendés : create-story de reprise avant dev. 13.3/13.4/13.5 bloquées par Task 0 HA (liste réelle, light.*, cover.*).
 # v2l (2026-11-26): epic-4 démarré — story 4.2 (Page Caméras, vue live) contextualisée via create-story, sur demande directe de Florian. Caméras réelles = Reolink sur batterie via Home Hub Mini (camera.entree_fluide, camera.jardin_fluide), PAS Arlo comme l'écrivent FR8/AD-2 — correction d'epics.md reportée (D4, fichier porteur de changements 12.1 non commités). Décisions : live à la demande (aperçu unique, direct au toucher, arrêt auto 60 s/veille/sortie), tuile accueil sans image, 4.3 et détections hors périmètre. useCamera (@hakit) rend le helper src/media/ (exception AD-2) inutile.
 # v2k (2026-10-03): epic-12 (Tesla — état et préconditionnement) ajouté et démarré, sur demande directe de Florian (create-story, propositions UX validées en séance ; pas de sprint-change-proposal séparé, décision Florian). 52 entity_id réels Tesla Fleet relevés. Décisions : placement B (5ᵉ colonne RDC, UX-DR32), gestes irréversibles exclus par construction (FR-T5), TeslaMate hors HA donc hors périmètre. AD-19 (voiture endormie ≠ obsolète ; commande à réveil) — numéroté après AD-18 qui vit sur feat/11-1. Story 12.1 (lecture) contextualisée ; Task 0 = observer le sommeil de la voiture.
 # v2j (2026-09-27): story 9.5 (Électricité — naviguer dans le passé et vue mensuelle) contextualisée via create-story, sur demande directe de Florian. Étend 9.4 sans changer source/seam/coût : fenêtres explicites + period month (recorder.get_statistics), navigation moule /agenda (UX-DR31), comparaison « à date » par fenêtres tronquées calculées par HA (AD-17 précisé). Rouvre l'option « cumuls mois / comparaisons » écartée le 2026-07-23. Dépend de 9.4 done pour la preuve device ; codable avant. Task 0 : profondeur des statistiques linky (1 an d'import, coûts recalculés à la remise à zéro), purge_keep_days.
@@ -105,21 +106,16 @@ development_status:
   2-2-undo-des-actions-a-fort-impact: done
   2-3-eclairage-allumer-eteindre-piece-groupe: done  # done 2026-07-27 (Florian)
   2-4-eclairage-intensite-couleur: done  # done 2026-07-27 (Florian) ; impl inline (paliers + presets temp) 2026-07-20 — fichier story jamais écrit, ne le cherchez pas
-  2-5-volets-ouvrir-fermer-position: backlog
   2-6-climatisation-etage: done
   2-7-robot-aspirateur-roborock: done
   epic-2-retrospective: optional
 
-  # Epic 3 — Scènes
-  epic-3: backlog
-  3-1-rangee-de-scenes-declenchement: backlog
-  epic-3-retrospective: optional
-
   # Epic 4 — Sécurité & caméras
   epic-4: in-progress  # démarré 2026-11-26 — 4.2 contextualisée (create-story) ; caméras Reolink sur batterie (pas Arlo)
   4-1-armer-desarmer: backlog
-  4-2-page-cameras-vue-live: ready-for-dev  # story contextualisée 2026-11-26 ; live à la demande (batterie), tuile accueil sans image, useCamera (@hakit) sans src/media/ ; Task 0 = types de flux + réveil batterie
+  4-2-page-cameras-vue-live: ready-for-dev  # ⚠️ AC 2-5 (tuile RDC) remplacés par la carte Extérieur (SCP 2026-11-27, UX-DR39) : create-story de reprise avant dev ; story contextualisée 2026-11-26 ; live à la demande (batterie), tuile accueil sans image, useCamera (@hakit) sans src/media/ ; Task 0 = types de flux + réveil batterie
   4-3-page-cameras-historique: backlog
+  4-4-prise-d-ecran-sur-detection: backlog  # ajoutée SCP 2026-11-27 ; règles proposées à valider en create-story ; Task 0 = écran toujours allumé
   epic-4-retrospective: optional
 
   # Epic 5 — Détail de pièce
@@ -156,6 +152,7 @@ development_status:
   9-2-heures-creuses-pleines: done  # ✅ validée par Florian 2026-07-29. Task 0 faite (4 entity_id réels), jeu de couleurs de la maquette appliqué (AC1 amendé). Reste hors story : le capteur de conso de 9.1, sans lequel le coût affiche « — »
   9-4-electricite-hier-statistiques-linky: in-progress  # dev-story 2026-09-26 : Tasks 1-8 FAITES hors preuve device (mapping 2 statistic ids, src/energy/statistics.ts, useStatistics AD-17, tuile + page datées, coût HA, graphe barres, doc HA). Suite 481→528 (dont barres horaires colorées HC/HP demandées par Florian, période lue dans l'historique HA du binary_sensor), gates verts, build sans token OK, 9 mutations mordues. ⚠️ PAS EN REVIEW — restent Task 0 (observer linky:…_cost côté HA) + preuve device (chip datée, barres, collision top-bar) ; story contextualisée 2026-09-26 (create-story) ; ids réels linky:24305788525104 + _cost (format vérifié dans le code ha-linky, existence du _cost à confirmer Task 0) ; créée 2026-09-25 par correct-course (sprint-change-proposal-2026-09-25.md). Lecture recorder.get_statistics (AD-17), coût calculé par HA (ha-linky costs), valeur datée (UX-DR30). Task 0 : sensor.prix_kwh_courant + costs + relever l'id « (costs) ». Priorité AVANT 9-3
   9-5-electricite-naviguer-passe-vue-mensuelle: in-progress  # dev-story 2026-09-27 : Tasks 1-7 FAITES hors preuve device (extraction src/dates/range.ts en commit séparé, module pur mois/variations, useStatistics period month, page à deux vues Jour/Mois + ‹ › + « Dernier relevé », 3 compositions dont la 9.4 inchangée, « à date » par fenêtres tronquées HA, doc HA § 5). Suite 532→564, typecheck/lint verts, build sans token OK, 5 mutations mordues (double borne supprimée). ⚠️ PAS EN REVIEW — restent Task 0 (premier jour dispo des 2 statistiques, remise à zéro ha-linky pour le coût passé, purge_keep_days) + preuve device (4 vues sans scroll, barres neutres > 10 j). 4 décisions ratifiées par défaut ; story contextualisée 2026-09-27 ; dépend de 9-4 done pour la preuve device. Après 9-4, avant 9-3
+  9-6-repartition-heures-creuses-pleines: backlog  # ajoutée SCP 2026-11-27 (FR-E5, UX-DR40) ; aucune nouvelle source (barres 9.4)
   9-3-micro-tuile-eau-saur: backlog
   epic-9-retrospective: optional
 
@@ -168,11 +165,21 @@ development_status:
 
   # Epic 12 — Tesla : état et préconditionnement (ajouté 2026-10-03)
   epic-12: in-progress  # démarré 2026-10-03 — 12.1 contextualisée (create-story). Intégration Tesla Fleet active, commandes vérifiées par Florian
-  12-1-tesla-coup-d-oeil-lecture: ready-for-dev  # story contextualisée 2026-10-03 ; Task 0 = observer la voiture endormie (statut off : valeurs gardées ou unavailable ?) ; preuve device = 5 colonnes RDC
+  12-1-tesla-coup-d-oeil-lecture: ready-for-dev  # ⚠️ tuile 5ᵉ colonne RDC remplacée par la carte colonne droite (SCP 2026-11-27, UX-DR38) : create-story de reprise avant dev ; story contextualisée 2026-10-03 ; Task 0 = observer la voiture endormie (statut off : valeurs gardées ou unavailable ?) ; preuve device = 5 colonnes RDC
   12-2-preconditionner-la-voiture: backlog
   12-3-regler-la-recharge: backlog
   12-4-verrouiller-a-distance: backlog  # optionnelle — verrouiller seulement, jamais déverrouiller (FR-T5)
   epic-12-retrospective: optional
+
+  # Epic 13 — Accueil par domaine (direction B) (ajouté 2026-11-27, SCP)
+  epic-13: backlog
+  13-1-squelette-accueil-par-domaine: backlog  # tracer bullet ; paie TD-9 (harnais navigateur à trancher) et clôt TD-8
+  13-2-ambiance-a-tendance: backlog
+  13-3-scenes-et-automatisations: backlog  # Task 0 : liste réelle scene/script/automation
+  13-4-lumieres-resume-et-page: backlog  # Task 0 : entités light.* des 7 pièces
+  13-5-volets-resume-et-page: backlog  # Task 0 : entités cover.* des 7 pièces
+  13-6-pages-barre-grammaire-v3: backlog
+  epic-13-retrospective: optional
 
 # Retrospective action items (see epic-1-retro-2026-07-15.md)
 action_items:

@@ -61,6 +61,7 @@ graph TD
 - **Binds:** toute I/O vers HA
 - **Prevents:** des unités qui ré-implémentent auth/connexion/polling différemment
 - **Rule:** les composants accèdent à HA **uniquement** via le provider/hooks `@hakit` ; aucun appel REST/WebSocket ad-hoc vers HA ailleurs. **Exception unique :** le média caméra (live/historique — `camera_proxy`/HLS/WebRTC, FR8) passe par **un seul helper média défini**, seul point sanctionné hors `@hakit`.
+- **Amendement (SCP 2026-11-27) :** exception **inutilisée**. `useCamera` (`@hakit/core`) obtient poster signé et flux HLS **via la connexion `@hakit`** ; seul le chargement HTTP d'URLs **signées par HA** (`<img>`, `<video>`, `hls.js`) a lieu hors WebSocket, ce qui n'est pas une connexion ad-hoc. `src/media/` n'est pas créé (constat de la story 4.2).
 
 ### AD-3 — Autorité d'état : une seule source réactive
 - **Binds:** l'état des entités HA dans l'UI
@@ -101,6 +102,7 @@ graph TD
 - **Binds:** navigation (FR8, FR9)
 - **Prevents:** une navigation profonde qui casse le principe glanceable
 - **Rule:** **un** écran d'accueil composé (widgets pièce/feature + contrôles primaires) + **routes séparées** pour les pages d'approfondissement : **Caméras** (live + historique) et **Détail de pièce** (tous les appareils + historique capteurs d'une pièce, ouvert depuis la carte de pièce). Navigation peu profonde (accueil + un niveau).
+- **Amendement (SCP 2026-11-27) :** l'accueil est **organisé par domaine** (direction B, UX-DR11) et les pages d'un niveau sont : Pièce, Lumières, Volets, Automatisations, Caméras, Tesla, Aspirateur, Clim, Courses, Météo, Électricité, Agenda.
 
 ### AD-11 — Couche « pending » unique, par entité
 - **Binds:** toute action de pilotage (AD-5) et toute mutation de scène (FR5)
@@ -142,7 +144,7 @@ home-dashboard/
     hakit/        # seam @hakit : provider + connexion HA ; token = config runtime gitignorée (AD-2, AD-8)
     entities/     # mapping unique entity_id ↔ pièce/widget, domaine+service (AD-7)
     state/        # couche pending par entity_id, last-command-wins (AD-11)
-    media/        # helper média caméras — seule exception à AD-2 (FR8)
+    media/        # (non créé — SCP 2026-11-27 : useCamera via @hakit suffit, AD-2)
     widgets/      # widgets par feature (capteurs, lumières, volets, clim, caméras)
     pages/        # accueil (composé) + pages profondes (caméras) — AD-10
     ui/           # primitives UI (TailAdmin/Tailwind), affichage obsolescence (AD-6)
