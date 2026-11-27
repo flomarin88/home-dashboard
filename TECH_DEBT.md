@@ -152,9 +152,9 @@ Resolved: eyeballed on the wall iPad against live HA — the lower band fits wit
   lower band fits with no scroll. If it overflows, reduce row heights (mode chips `min-h-[56px]`,
   segments `min-h-[48px]`) or the inter-row `gap-3` on the climate card before anything else.
 
-## TD-8 — Home regrouped by floor: section chrome reversed + no-scroll at risk until climate is compacted · severity: medium (temporary)
+## TD-8 — Home regrouped by floor: section chrome reversed + no-scroll at risk until climate is compacted · severity: medium (temporary) · ✅ soldée (13.1)
 
-> **Soldée par abandon (SCP 2026-11-27)** : la refonte de l'accueil en direction B « par domaine » (`sprint-change-proposal-2026-11-27.md`, epic 13) supprime le regroupement par étage. Clôture effective à la livraison de la story 13.1.
+> **✅ Soldée (13.1, 2026-11-27)** — par abandon : la refonte de l'accueil en direction B « par domaine » (`sprint-change-proposal-2026-11-27.md`, epic 13) a supprimé le regroupement par étage. `Home` délègue à `HomeByDomain` (colonnes Ambiance · Maison, table `HOME_COLUMNS`) ; `GRID_COLS` / `home-grid.ts`, `RoomSensorCard` et `TileTempChart` sont supprimés. Le risque de débordement résiduel est désormais gardé par le test de TD-9.
 
 _Source: U1 rework (2026-07-20) — floor pills replaced by a floor-grouped home
 ("pièce d'abord, étage en en-tête léger"). Intent A of a two-part change._
@@ -204,7 +204,20 @@ _Source: U1 rework (2026-07-20) — floor pills replaced by a floor-grouped home
   [Salon, Aspirateur, Courses, Bureau] on one row. Measured 748/748 with ~180px
   of slack. The residual, unguarded part is TD-9.
 
-## TD-9 — L'invariant de hauteur du kiosque n'est gardé par aucun test · severity: medium
+## TD-9 — L'invariant de hauteur du kiosque n'est gardé par aucun test · severity: medium · ✅ test posé (13.1)
+
+> **✅ Test posé (13.1, 2026-11-27)** : `src/pages/HomeByDomain.layout.test.tsx`, lancé par
+> `npm run test:layout` (vitest browser mode + Playwright **WebKit**, Tailwind compilé, cadre
+> 1024×748 qui reproduit `KioskShell`). Il rend l'accueil avec le contenu maximal connu et
+> mesure **par rectangles** (`getBoundingClientRect`, jamais `scrollHeight`, cf. note
+> d'instrument) que chaque colonne contient son contenu et que la grille s'arrête à 748 − 24.
+> Branché en CI (`ci.yml`) et au déploiement (`deploy.yml`) ; pas en pre-commit (coût du
+> lancement de WebKit, décision D4). Marge mesurée le 2026-11-27 : 113 px dans Ambiance, 222 px
+> dans Maison (une 5ᵉ ligne de pièce tient, une 6ᵉ déborde de 35 px). Il mesure aussi la
+> largeur des lignes de pièce hors ligne (valeurs + tampon « HH:MM ») : 10,6 px de marge sur le
+> Salon, la ligne la plus large. Il couvre l'accueil
+> seulement, pas les pages de détail. **La preuve iPad reste due** à chaque changement de
+> gabarit : WebKit desktop, sans SF Pro sur le runner Linux, ce n'est pas iPadOS 16.6.
 
 _Source: bug « carte du bas rognée » (2026-07-25), trouvé sur l'iPad, diagnostiqué
 en reproduisant `main` contraint à 1024×748 dans Chrome._

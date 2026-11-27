@@ -29,6 +29,13 @@ jobs:
           npm run typecheck
           npm run lint
 
+      # Layout guard (Story 13.1, TD-9): never deploy a home that overflows the
+      # kiosk's 1024×748 viewport, measured in WebKit.
+      - name: Layout gate (WebKit)
+        run: |
+          npx playwright install --with-deps webkit
+          npm run test:layout
+
       # Served from HA at http://<ha>:8123/local/home-dashboard/ — token-less
       # (AD-8 guard passes with no VITE_HA_TOKEN in CI).
       - name: Build for HA www

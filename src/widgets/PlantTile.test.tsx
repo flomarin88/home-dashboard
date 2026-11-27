@@ -21,13 +21,21 @@ vi.mock("@hakit/core", () => ({
   useService: () => ({ increment: hass.increment, decrement: hass.decrement }),
 }));
 
-describe("PlantTile (Story 7.1 — top-bar watering, maximum:1)", () => {
+describe("PlantTile (Story 7.1 — watering, maximum:1; in the Maison card since 13.1)", () => {
   beforeEach(() => {
     hass.state = "0";
     hass.connectionStatus = "connected";
     hass.increment.mockClear();
     hass.decrement.mockClear();
     useUndoStore.setState({ queue: [] });
+  });
+
+  it("shows a visible « Arrosage » label next to the icon (UX-DR37), state stays in the fill + aria", () => {
+    render(<PlantTile />);
+    const btn = screen.getByRole("button", { name: /arrosage : à faire/i });
+    expect(btn).toHaveTextContent("Arrosage");
+    // No visible « fait / à faire » text: the fill carries the state (UX-DR22).
+    expect(btn).not.toHaveTextContent(/fait|à faire/);
   });
 
   it("0 → empty fill, tappable, increments the HA counter", () => {

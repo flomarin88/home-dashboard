@@ -18,6 +18,10 @@ jobs:
       - run: npm test
       - run: npm run typecheck
       - run: npm run lint
+      # Layout guard (Story 13.1, TD-9): the home measured in WebKit at
+      # 1024×748. Not in pre-commit (WebKit launch cost, decision D4).
+      - run: npx playwright install --with-deps webkit
+      - run: npm run test:layout
       # Token-less build: no VITE_HA_TOKEN in CI, so the AD-8 guard passes and
       # nothing secret can be inlined into the bundle.
       - run: npm run build

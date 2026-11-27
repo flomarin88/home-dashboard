@@ -173,7 +173,7 @@ development_status:
 
   # Epic 13 — Accueil par domaine (direction B) (ajouté 2026-11-27, SCP)
   epic-13: in-progress  # démarré 2026-11-27 — 13.1 contextualisée (create-story)
-  13-1-squelette-accueil-par-domaine: ready-for-dev  # story contextualisée 2026-11-27 ; D1 2 colonnes tant que le centre est vide, D2 LightTile Bureau dans Maison jusqu'à 13.4, D3 vitest browser + Playwright WebKit, D4 test:layout en CI/deploy ; tracer bullet ; paie TD-9 (harnais navigateur à trancher) et clôt TD-8
+  13-1-squelette-accueil-par-domaine: in-progress  # story contextualisée 2026-11-27 ; D1 2 colonnes tant que le centre est vide, D2 LightTile Bureau dans Maison jusqu'à 13.4, D3 vitest browser + Playwright WebKit, D4 test:layout en CI/deploy ; tracer bullet ; paie TD-9 (harnais navigateur à trancher) et clôt TD-8
   13-2-ambiance-a-tendance: backlog
   13-3-scenes-et-automatisations: backlog  # Task 0 : liste réelle scene/script/automation
   13-4-lumieres-resume-et-page: backlog  # Task 0 : entités light.* des 7 pièces

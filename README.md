@@ -44,8 +44,18 @@ npm run dev        # start the Vite dev server
 npm run build      # type-check + static build to dist/ (served same-origin from HA)
 npm run typecheck  # type-check only
 npm run lint       # oxlint
+npm test           # unit tests (vitest + jsdom) — run by the pre-commit hook
+npm run test:layout # layout guard (vitest browser mode + Playwright WebKit)
 npm run preview    # preview the production build locally
 ```
+
+`test:layout` renders the configured home with mocked HA data in a 1024×748
+frame and measures, with real layout in WebKit, that every column fits the
+kiosk viewport (no scroll). It runs in CI and before every deploy, **not** in the
+pre-commit hook (launching WebKit is slow). Install the engine once locally with
+`npx playwright install webkit`. It is a guard, not a proof: desktop WebKit
+without the iPad's fonts is not iPadOS 16.6, so a layout change still needs a
+look on the wall iPad.
 
 ## Connection check (Story 1.1)
 

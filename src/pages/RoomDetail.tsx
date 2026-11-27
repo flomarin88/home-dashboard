@@ -129,7 +129,7 @@ function MeasureTile({ room, measure }: { room: RoomId; measure: Measure }) {
   const cfg = MEASURE_CONFIG[measure];
   const entry = sensor(room, measure);
   // Tiles are only rendered for mapped measures, so `entry` is present; the
-  // non-entity 'unknown' sentinel (matches RoomSensorCard) keeps entity_ids in
+  // non-entity 'unknown' sentinel (matches RoomRow) keeps entity_ids in
   // entities/ only (AD-7) if a measure is ever unmapped.
   const id = (entry?.entityId ?? "unknown") as EntityName;
   const current = useEntityValue(id);

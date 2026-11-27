@@ -7,8 +7,10 @@ import { offerUndo } from "../state/undo";
 import { plantView, type PlantFill } from "./plant-state";
 
 /**
- * PlantTile (Story 7.1) — the daily plant-watering reminder, a permanent tile in
- * the TOP BAR (a `TopBarSlots` child, 6.4). The `maximum: 1` twin of TurtleTile
+ * PlantTile (Story 7.1) — the daily plant-watering reminder, a tile in the home
+ * « Maison » card (SCP 2026-11-27, Story 13.1; it used to sit in the top bar).
+ * Icon + visible « Arrosage » label (UX-DR37); the fill alone carries the state
+ * (UX-DR22), the `aria-label` spells it out. The `maximum: 1` twin of TurtleTile
  * (6.3): reflects `counter.plantes_arrosees` (0 = à arroser, 1 = arrosé today);
  * the schedule/reset live in HA (AD-4: a midnight automation).
  *
@@ -76,7 +78,7 @@ export function PlantTile() {
       onClick={water}
       disabled={!interactive}
       aria-label={label}
-      className={`relative inline-flex min-h-[56px] items-center justify-center overflow-hidden rounded-lg border border-card-border bg-card-fill px-4 backdrop-blur-glass ${
+      className={`relative flex min-h-[56px] w-full items-center gap-2 overflow-hidden rounded-md border border-tile-border bg-tile-fill px-4 py-3 text-left ${
         isStale ? "opacity-60" : ""
       }`}
     >
@@ -86,7 +88,12 @@ export function PlantTile() {
         aria-hidden
         className={`pointer-events-none absolute inset-x-0 bottom-0 ${FILL_HEIGHT[view.fill]} bg-security-ok/25 transition-[height] duration-300`}
       />
-      <PlantIcon className="relative text-text" />
+      <PlantIcon className="relative shrink-0 text-text" />
+      {/* Visible label (UX-DR37). Hidden from the accessible name, which the
+          `aria-label` already gives together with the state. */}
+      <span aria-hidden className="relative text-label font-semibold text-text">
+        Arrosage
+      </span>
     </button>
   );
 }
@@ -94,8 +101,8 @@ export function PlantTile() {
 function PlantIcon({ className = "" }: { className?: string }) {
   return (
     <svg
-      width="32"
-      height="32"
+      width="24"
+      height="24"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"

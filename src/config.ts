@@ -1,8 +1,8 @@
 /**
  * App display config (single source for tunable UI values).
  *
- * Temperature threshold drawn as the dashed reference line on the Ambiance
- * sparklines. One global value for all rooms — change it here.
+ * "Hot" temperature reference (red line on the detail-page temperature charts).
+ * One global value for all rooms — change it here.
  */
 export const TEMPERATURE_THRESHOLD_C = 26;
 

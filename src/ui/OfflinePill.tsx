@@ -5,13 +5,35 @@ import { formatSince } from "../hakit/stale";
  * "Hors ligne" pill — the PRIMARY obsolescence cue (UX-DR10 / AD-6): icon +
  * label, plus "dernière donnée HH:MM" when a timestamp is known. State carried
  * by text + icon, never colour alone. `since` is the raw last_changed (ISO).
+ *
+ * `compact` (Story 13.1, home `RoomRow`): a borderless stamp, icon + "HH:MM"
+ * only, so it fits beside the attenuated values on one line (the row's dashed
+ * border is the frame cue). The full sentence stays in the
+ * accessible text (sr-only); without a timestamp the visible label falls back
+ * to "Hors ligne".
  */
-export function OfflinePill({ since }: { since?: string }) {
+export function OfflinePill({
+  since,
+  compact = false,
+}: {
+  since?: string;
+  compact?: boolean;
+}) {
   const time = formatSince(since);
+  const full = `Hors ligne${time ? ` · dernière donnée ${time}` : ""}`;
+  if (compact) {
+    return (
+      <span className="inline-flex w-fit shrink-0 items-center gap-1 text-caption tabular-nums text-stale-text">
+        <OfflineIcon />
+        <span className="sr-only">{full}</span>
+        <span aria-hidden>{time || "Hors ligne"}</span>
+      </span>
+    );
+  }
   return (
     <span className="inline-flex w-fit items-center gap-1 rounded-full border border-stale px-2 py-0.5 text-caption text-stale-text">
       <OfflineIcon />
-      Hors ligne{time && ` · dernière donnée ${time}`}
+      {full}
     </span>
   );
 }

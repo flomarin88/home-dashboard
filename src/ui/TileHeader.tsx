@@ -37,7 +37,7 @@ export function TileHeader({
     // tile's edge. `justify-between` likewise does not rely on the left slot's
     // `flex-1` actually growing. Both are no-ops on Blink, where stretch and
     // flex-1 already do the job — see the same `w-full` workaround on the CO₂
-    // row of `RoomSensorCard`.
+    // row of `RoomRow`.
     <div className="flex w-full min-w-0 items-center justify-between gap-2">
       {onOpen ? (
         <button

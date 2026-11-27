@@ -1,5 +1,5 @@
 /// <reference types="vitest/config" />
-import { defineConfig } from "vitest/config";
+import { defineConfig, configDefaults } from "vitest/config";
 import react from "@vitejs/plugin-react";
 
 // Vitest config kept separate from vite.config.ts so the test runner never
@@ -16,6 +16,8 @@ export default defineConfig({
     globals: false,
     setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.test.{ts,tsx}"],
+    // Layout tests need a real engine + compiled CSS: vitest.layout.config.ts.
+    exclude: [...configDefaults.exclude, "src/**/*.layout.test.tsx"],
     css: false,
     // Force an unconfigured HA in unit tests so they never depend on a local
     // .env.local (vitest loads it). Components that need HA are tested with

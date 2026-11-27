@@ -4,13 +4,13 @@ import { TopBar } from "./ui/TopBar";
 import { TopBarSlots } from "./ui/TopBarSlots";
 import { UndoToast } from "./ui/UndoToast";
 import { BinTile } from "./widgets/BinTile";
-import { PlantTile } from "./widgets/PlantTile";
 import { TopBarWeather } from "./widgets/TopBarWeather";
 import { TurtleTile } from "./widgets/TurtleTile";
 import { ElectricityTile } from "./widgets/ElectricityTile";
 import { AgendaTile } from "./widgets/AgendaTile";
 import { Skeleton } from "./ui/Skeleton";
 import { Home } from "./pages/Home";
+import { HOME_COLUMNS } from "./pages/home-columns";
 import { RoomDetail } from "./pages/RoomDetail";
 import { VacuumDetail } from "./pages/VacuumDetail";
 import { WeatherDetail } from "./pages/WeatherDetail";
@@ -36,22 +36,33 @@ function AppRoutes() {
 
 /**
  * Shown by `HakitProvider` while HA is connecting (data zones only). It mirrors
- * the home layout with skeletons so connecting→connected has no layout jump, and
- * — being outside the provider — uses no HA hooks. Never blank (NFR4/AD-6).
+ * the home's domain columns (`HomeByDomain`: Ambiance card with the A/C tile +
+ * 4 room rows, Maison card with a 2×2 tile grid) with skeletons, so
+ * connecting→connected has no layout jump. Heights are the real ones measured
+ * in WebKit on 2026-11-27 (A/C 162, room row 64; vacuum/groceries row 143,
+ * light 196, watering 56) — approximate by nature, the fonts differ on the iPad.
+ * Being outside the provider, it uses no HA hooks. Never blank (NFR4/AD-6).
  */
 function ConnectingZones() {
-  // Skeleton tiles mirroring Home so connecting→connected has no layout jump.
   return (
-    <div className="flex flex-col gap-grid-gap">
-      <div className="grid grid-cols-2 gap-tile-gap md:grid-cols-4">
+    <div
+      className={`grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-grid-gap ${HOME_COLUMNS[2]}`}
+    >
+      <div className="flex min-h-0 flex-1 flex-col gap-tile-gap rounded-lg border border-card-border bg-card-fill p-4 shadow-card backdrop-blur-glass">
+        <Skeleton className="mb-[2px] h-[18px] w-24" />
+        <Skeleton className="h-[162px] w-full rounded-md" />
         {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-tile-h w-full rounded-md" />
+          <Skeleton key={i} className="h-16 w-full rounded-md" />
         ))}
       </div>
-      <div className="grid grid-cols-2 gap-tile-gap md:grid-cols-4">
-        {[0, 1].map((i) => (
-          <Skeleton key={i} className="h-tile-h w-full rounded-md" />
-        ))}
+      <div className="flex min-h-0 flex-1 flex-col gap-tile-gap rounded-lg border border-card-border bg-card-fill p-4 shadow-card backdrop-blur-glass">
+        <Skeleton className="mb-[2px] h-[18px] w-24" />
+        <div className="grid grid-cols-2 items-start gap-tile-gap">
+          <Skeleton className="h-[143px] w-full rounded-md" />
+          <Skeleton className="h-[143px] w-full rounded-md" />
+          <Skeleton className="h-[196px] w-full rounded-md" />
+          <Skeleton className="h-14 w-full rounded-md" />
+        </div>
       </div>
     </div>
   );
@@ -97,12 +108,11 @@ function KioskShell() {
               <TopBarWeather />
               <ElectricityTile />
               <TurtleTile />
-              <PlantTile />
               <BinTile />
-              {/* 6th element in the bar (the epic said 5th — written before 9.1
-                  shipped ElectricityTile). Widest of the family, and the mock
-                  measured the row WITHOUT BinTile: device-proof at 1024×748 on
-                  a day a bin is due (deferred-work.md:21). */}
+              {/* 5th chip in the bar since watering moved to the home « Maison »
+                  card (SCP 2026-11-27, Story 13.1). Widest of the family:
+                  device-proof at 1024×748 on a day a bin is due
+                  (deferred-work.md:21). */}
               <AgendaTile />
             </TopBarSlots>
           </HakitProvider>
