@@ -9,8 +9,10 @@ import { formatSince } from "../hakit/stale";
  * `compact` (Story 13.1, home `RoomRow`): a borderless stamp, icon + "HH:MM"
  * only, so it fits beside the attenuated values on one line (the row's dashed
  * border is the frame cue). The full sentence stays in the
- * accessible text (sr-only); without a timestamp the visible label falls back
- * to "Hors ligne".
+ * accessible text (sr-only). Without a timestamp the visible label is "—",
+ * not "Hors ligne": the stamp keeps its ~40px width so the values beside it
+ * still fit (code review 13.1, decision D1); the dashed row frame and the
+ * icon carry the state, the full sentence stays for screen readers.
  */
 export function OfflinePill({
   since,
@@ -26,7 +28,7 @@ export function OfflinePill({
       <span className="inline-flex w-fit shrink-0 items-center gap-1 text-caption tabular-nums text-stale-text">
         <OfflineIcon />
         <span className="sr-only">{full}</span>
-        <span aria-hidden>{time || "Hors ligne"}</span>
+        <span aria-hidden>{time || "—"}</span>
       </span>
     );
   }

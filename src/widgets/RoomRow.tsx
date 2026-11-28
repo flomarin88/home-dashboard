@@ -22,11 +22,13 @@ import { Skeleton } from "../ui/Skeleton";
  *
  * The whole row is ONE button → `/room/:id`. Entity ids come from the central
  * mapping (AD-7); live state via `useEntityValue` (AD-3/AD-6). Obsolescence is
- * per entity, never blank: if ANY of temperature / CO₂ / humidity is stale the
- * row goes dashed and keeps EVERY last value, attenuated (muted, the CO₂ loses
- * its air-quality colour — a stale colour would mislead), with a compact
- * "Hors ligne" pill (icon + HH:MM) at the end of line 2 (decision Florian,
- * 2026-11-27, as the old room card did). Before the first data, skeletons.
+ * per entity, never blank: if ANY displayed measure (temperature / CO₂ /
+ * humidity, and the Salon's dB) is stale the row goes dashed and keeps EVERY
+ * last value, attenuated (muted, the CO₂ loses its air-quality colour — a
+ * stale colour would mislead), with a compact
+ * "Hors ligne" pill (icon + HH:MM of the oldest stale value) at the end of
+ * line 2 (decision Florian, 2026-11-27, as the old room card did). Before the
+ * first data, skeletons.
  *
  * The pill is the compact variant: the full "Hors ligne · dernière donnée
  * HH:MM" is ~190px and does not fit beside the values. Fixed line heights keep
@@ -48,10 +50,21 @@ export function RoomRow({ room }: { room: RoomId }) {
   const hasNoise = sensors.some((s) => s.measure === "noise");
 
   const loading = temperature.loading;
-  // Offline if ANY of the room's sensors is stale, not only temperature, so a
-  // single failing measure still surfaces the cue (AD-6, per entity).
-  const offline =
-    !loading && (temperature.isStale || co2.isStale || humidity.isStale);
+  // Offline if ANY of the room's DISPLAYED sensors is stale, not only
+  // temperature, so a single failing measure still surfaces the cue (AD-6, per
+  // entity). The dB counts only where a sonomètre exists: elsewhere the
+  // "unknown" sentinel is always stale.
+  const shown = hasNoise
+    ? [temperature, co2, humidity, noise]
+    : [temperature, co2, humidity];
+  const staleOnes = shown.filter((m) => m.isStale);
+  const offline = !loading && staleOnes.length > 0;
+  // The stamp dates the OLDEST stale value (ISO strings compare in time order;
+  // all come from HA's UTC last_changed). Undefined if none was ever seen.
+  const staleSince = staleOnes
+    .map((m) => m.since)
+    .filter((t): t is string => t != null && t !== "")
+    .sort()[0];
 
   return (
     <button
@@ -112,7 +125,7 @@ export function RoomRow({ room }: { room: RoomId }) {
             </span>
             {offline ? (
               <span className="ml-auto shrink-0 pl-2">
-                <OfflinePill since={temperature.since} compact />
+                <OfflinePill since={staleSince} compact />
               </span>
             ) : null}
           </>

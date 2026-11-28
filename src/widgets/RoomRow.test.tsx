@@ -7,6 +7,10 @@ const state = vi.hoisted(() => ({
   connectionStatus: "connected" as string,
   tempState: "21.53" as string,
   co2State: "620" as string,
+  humState: "48" as string,
+  noiseState: "42" as string,
+  // Per-measure last_changed, so the stamp's source is observable.
+  humChanged: "2026-07-15T14:02:00Z" as string,
 }));
 
 vi.mock("@hakit/core", () => ({
@@ -26,13 +30,13 @@ vi.mock("@hakit/core", () => ({
       };
     if (id.includes("humidite"))
       return {
-        state: "48",
-        last_changed,
+        state: state.humState,
+        last_changed: state.humChanged,
         attributes: { unit_of_measurement: "%" },
       };
     if (id.includes("noise"))
       return {
-        state: "42",
+        state: state.noiseState,
         last_changed,
         attributes: { unit_of_measurement: "dB" },
       };
@@ -67,6 +71,9 @@ beforeEach(() => {
   state.connectionStatus = "connected";
   state.tempState = "21.53";
   state.co2State = "620";
+  state.humState = "48";
+  state.noiseState = "42";
+  state.humChanged = "2026-07-15T14:02:00Z";
 });
 
 describe("RoomRow (Story 13.1 — compact home room row)", () => {
@@ -138,6 +145,48 @@ describe("RoomRow (Story 13.1 — compact home room row)", () => {
     expect(
       screen.getByText(/Hors ligne · dernière donnée \d{2}:\d{2}/),
     ).toHaveClass("sr-only");
+  });
+
+  it("dates the stamp from the OLDEST stale value, not the temperature", () => {
+    state.connectionStatus = "disconnected"; // every value frozen, all stale
+    state.humChanged = "2026-07-15T09:45:00Z"; // humidity is the oldest
+    renderRow("gaspard");
+    // 09:45Z = 11:45 in Paris (CEST); the temperature's 14:02Z would be 16:02.
+    expect(screen.getByText("11:45")).toBeInTheDocument();
+    expect(screen.queryByText("16:02")).toBeNull();
+  });
+
+  it("goes offline when ONLY the Salon's dB is stale (AD-6, every displayed measure)", () => {
+    state.noiseState = "unavailable";
+    renderRow("salon");
+    expect(screen.getByRole("button").className).toContain("border-dashed");
+    expect(screen.getByText(/Hors ligne/)).toBeInTheDocument();
+  });
+
+  it("shows offline (not a perpetual skeleton) when connected but unavailable from the start", () => {
+    state.tempState = "unavailable"; // connected, but never a value
+    const { container } = renderRow("gaspard");
+    expect(container.querySelector(".animate-pulse")).toBeNull();
+    expect(screen.getByText(/—\s*°C/)).toBeInTheDocument();
+    // No timestamp known: the compact stamp shows "—", not the wide
+    // "Hors ligne" (decision D1, code review 13.1) — the sentence stays sr-only.
+    expect(screen.getByText("—")).toHaveAttribute("aria-hidden");
+    expect(screen.getByText("Hors ligne")).toHaveClass("sr-only");
+  });
+
+  it("shows a sofa glyph for the Salon, a bed glyph for a bedroom", () => {
+    const { unmount } = renderRow("salon");
+    expect(screen.getByTestId("room-icon-living")).toBeInTheDocument();
+    expect(screen.queryByTestId("room-icon-bedroom")).toBeNull();
+    unmount();
+    renderRow("nathan");
+    expect(screen.getByTestId("room-icon-bedroom")).toBeInTheDocument();
+    expect(screen.queryByTestId("room-icon-living")).toBeNull();
+  });
+
+  it("shows no battery for the mains-powered Salon", () => {
+    renderRow("salon");
+    expect(screen.queryByLabelText(/Batterie/)).toBeNull();
   });
 
   it("shows skeletons before the first data — not the offline pill", () => {

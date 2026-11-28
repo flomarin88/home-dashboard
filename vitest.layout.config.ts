@@ -33,15 +33,20 @@ export default defineConfig({
     browser: {
       enabled: true,
       headless: true,
-      provider: playwright(),
+      // The time zone must be pinned on the BROWSER context: `test.env.TZ`
+      // only reaches the Node side, never WebKit's Intl (code review 13.1).
+      provider: playwright({
+        contextOptions: { timezoneId: "Europe/Paris", locale: "fr-FR" },
+      }),
       instances: [{ browser: "webkit" }],
       viewport: { width: 1024, height: 748 },
       // No screenshot dumps on failure: the assertion messages carry the px.
       screenshotFailures: false,
     },
-    // Same pins as vitest.config.ts: unconfigured HA env (the page under test
-    // gets its data from mocks) and the French time zone.
-    env: { VITE_HA_URL: "", VITE_HA_TOKEN: "", TZ: "Europe/Paris" },
+    // Unconfigured HA env, as in vitest.config.ts: the page under test gets
+    // its data from mocks. (The time zone is pinned on the browser context
+    // above, not here.)
+    env: { VITE_HA_URL: "", VITE_HA_TOKEN: "" },
     server: { deps: { inline: ["@hakit/core", "@hakit/components"] } },
   },
 });

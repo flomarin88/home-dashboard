@@ -42,7 +42,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-07-13
-last_updated: 2026-11-27
+last_updated: 2026-11-28
 # v2m (2026-11-27): correct-course (sprint-change-proposal-2026-11-27.md, approuvée par Florian) — refonte de l'accueil en direction B « par domaine ». Epic 13 ajouté (13.1 squelette, 13.2 ambiance à tendance, 13.3 scènes & automatisations, 13.4 lumières, 13.5 volets, 13.6 pages barre). Epic 3 supprimé (3.1 absorbée par 13.3), story 2.5 supprimée (remplacée par 13.5). Nouvelles 4.4 (prise d'écran sur détection) et 9.6 (camembert HC/HP). 4.2 et 12.1 restent ready-for-dev mais leurs AC de placement sont amendés : create-story de reprise avant dev. 13.3/13.4/13.5 bloquées par Task 0 HA (liste réelle, light.*, cover.*).
 # v2l (2026-11-26): epic-4 démarré — story 4.2 (Page Caméras, vue live) contextualisée via create-story, sur demande directe de Florian. Caméras réelles = Reolink sur batterie via Home Hub Mini (camera.entree_fluide, camera.jardin_fluide), PAS Arlo comme l'écrivent FR8/AD-2 — correction d'epics.md reportée (D4, fichier porteur de changements 12.1 non commités). Décisions : live à la demande (aperçu unique, direct au toucher, arrêt auto 60 s/veille/sortie), tuile accueil sans image, 4.3 et détections hors périmètre. useCamera (@hakit) rend le helper src/media/ (exception AD-2) inutile.
 # v2k (2026-10-03): epic-12 (Tesla — état et préconditionnement) ajouté et démarré, sur demande directe de Florian (create-story, propositions UX validées en séance ; pas de sprint-change-proposal séparé, décision Florian). 52 entity_id réels Tesla Fleet relevés. Décisions : placement B (5ᵉ colonne RDC, UX-DR32), gestes irréversibles exclus par construction (FR-T5), TeslaMate hors HA donc hors périmètre. AD-19 (voiture endormie ≠ obsolète ; commande à réveil) — numéroté après AD-18 qui vit sur feat/11-1. Story 12.1 (lecture) contextualisée ; Task 0 = observer le sommeil de la voiture.
@@ -173,7 +173,7 @@ development_status:
 
   # Epic 13 — Accueil par domaine (direction B) (ajouté 2026-11-27, SCP)
   epic-13: in-progress  # démarré 2026-11-27 — 13.1 contextualisée (create-story)
-  13-1-squelette-accueil-par-domaine: in-progress  # story contextualisée 2026-11-27 ; D1 2 colonnes tant que le centre est vide, D2 LightTile Bureau dans Maison jusqu'à 13.4, D3 vitest browser + Playwright WebKit, D4 test:layout en CI/deploy ; tracer bullet ; paie TD-9 (harnais navigateur à trancher) et clôt TD-8
+  13-1-squelette-accueil-par-domaine: done  # code review 2026-11-28 (D1 + 8 patchs, 5 différés) ; story contextualisée 2026-11-27 ; D1 2 colonnes tant que le centre est vide, D2 LightTile Bureau dans Maison jusqu'à 13.4, D3 vitest browser + Playwright WebKit, D4 test:layout en CI/deploy ; tracer bullet ; paie TD-9 (harnais navigateur à trancher) et clôt TD-8
   13-2-ambiance-a-tendance: backlog
   13-3-scenes-et-automatisations: backlog  # Task 0 : liste réelle scene/script/automation
   13-4-lumieres-resume-et-page: backlog  # Task 0 : entités light.* des 7 pièces

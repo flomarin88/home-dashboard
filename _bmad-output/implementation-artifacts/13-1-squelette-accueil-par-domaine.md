@@ -4,7 +4,7 @@ baseline_commit: 24c8c414cdaea6b3d9d7245617fc20d64a06f5f5
 
 # Story 13.1: Squelette de l'accueil par domaine
 
-Status: in-progress
+Status: done
 
 <!-- Contextualisée le 2026-11-27 (create-story), après approbation de
      sprint-change-proposal-2026-11-27.md. Tracer bullet de l'epic 13. -->
@@ -155,7 +155,7 @@ Chaque story suivante ajoute une carte dans ce gabarit.
 - [x] **Task 9 — Docs et dette (AC : 11)**
   - [x] 9.1 `TECH_DEBT.md` : TD-8 soldée, TD-9 mise à jour (test, commande, CI), voir AC 11.
   - [x] 9.2 `README.md`, section `## Commands` : `npm run test:layout`, l'installation locale de WebKit (`npx playwright install webkit`), ce que le test prouve et ce qu'il ne prouve pas.
-- [ ] **Task 10 — Validation**
+- [x] **Task 10 — Validation**
   - [x] 10.1 `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:layout`, `npm run build` : exit codes et nombre de tests au Debug Log.
   - [x] 10.2 `rg -n "PlantTile" src/App.tsx` → vide.
   - [x] 10.3 `rg -n "grid-cols-\\$\\{|grid-cols-\\[\\$" src` → vide (aucune classe construite).
@@ -165,7 +165,26 @@ Chaque story suivante ajoute une carte dans ce gabarit.
     - retirer la garde « une mesure stale → hors ligne » de `RoomRow` ;
     - les deux mutations de hauteur de 7.5.
   - [x] 10.5 **Revue en contexte frais** avant review (mémoire « nommer l'instrument », forme auto-revue).
-  - [ ] 10.6 Preuve iPad (AC 12) par Florian.
+  - [x] 10.6 Preuve iPad (AC 12) par Florian : validée le 2026-11-27 (« C'est bon »).
+
+### Review Findings
+
+_Code review 2026-11-27 (bmad-code-review : relecture à l'aveugle, cas limites, critères d'acceptation ; diff 24c8c41..558aa62). AC 1 à 12 PASS selon l'auditeur, aucun P0/P1._
+
+- [x] [Review][Decision] Tampon compact sans heure — si aucune mesure périmée n'a d'heure, le tampon affichait « Hors ligne » (~70 px au lieu de ~40 px) ; non mesuré. **Résolu (Florian, 2026-11-28, option 1)** : le tampon affiche « — », la phrase complète reste en sr-only. Mesuré : dB du Salon jamais vu, autres valeurs en direct → 36,9 px de marge ; avec « Hors ligne » le test de largeur échoue (mutation).
+- [x] [Review][Patch] Heure du tampon prise sur la température même quand c'est une autre mesure qui est stale [src/widgets/RoomRow.tsx:115]
+- [x] [Review][Patch] dB du Salon stale affiché comme en direct : `noise.isStale` absent de la garde hors ligne (AD-6) [src/widgets/RoomRow.tsx:53]
+- [x] [Review][Patch] Tests perdus avec `RoomSensorCard` : « connecté mais indisponible dès le départ → hors ligne, pas de squelette », glyphe par type de pièce, pas de batterie pour le Salon [src/widgets/RoomRow.test.tsx]
+- [x] [Review][Patch] Mock du test de hauteur : les batteries (`sensor.interieur_*_batterie`) passent indisponibles, donc la ligne 1 est mesurée sans `BatteryPill` [src/pages/HomeByDomain.layout.test.tsx:58]
+- [x] [Review][Patch] Contenu maximal : mesurer aussi l'état « socket perdue » (toutes les tuiles en variante stale), pas seulement les pièces [src/pages/HomeByDomain.layout.test.tsx]
+- [x] [Review][Patch] `TZ` dans `test.env` n'atteint pas WebKit en mode navigateur : commentaire faux [vitest.layout.config.ts:44] — corrigé en épinglant le fuseau sur le contexte Playwright (`contextOptions.timezoneId`), vérifié par un test
+- [x] [Review][Patch] TD-9 garde des paragraphes périmés (`GRID_COLS`, garde manuelle `scrollHeight` dans Chrome, remboursement « à venir ») [TECH_DEBT.md:225]
+- [x] [Review][Patch] `vitest` en `^4.1.10` alors que `@vitest/browser-playwright` est épinglé exact à 4.1.10 [package.json:55]
+- [x] [Review][Defer] Débordement de texte dans une boîte de hauteur fixe non mesuré (seuls les rectangles d'éléments le sont) [src/pages/HomeByDomain.layout.test.tsx:169] — différé, amélioration de l'instrument (TD-9)
+- [x] [Review][Defer] Marge de largeur mince (10,6 px) ; CO₂ ≥ 10000 ppm ou dB ≥ 100 non tronqués [src/widgets/RoomRow.tsx:105] — différé, valeurs hors plage réelle ; à revoir si l'iPad montre un chevauchement
+- [x] [Review][Defer] `ConnectingZones` codé en dur (1 lumière, aspirateur présent) et jamais mesuré [src/App.tsx:45] — différé, déclencheur 13.4 (tuile résumé lumières)
+- [x] [Review][Defer] Code mort `FLOOR_ORDER`, `FLOOR_LABEL`, `roomsOnFloor`, `Room.floor` + commentaire périmé de `LIGHTS` [src/entities/rooms.ts:25] — différé, tâche de nettoyage distincte (Rule 6)
+- [x] [Review][Defer] WebKit réinstallé sans cache en CI et au déploiement, gate rejouée au déploiement [.github/workflows/ci.yml:23] — différé, coût de CI seulement
 
 ## Dev Notes
 
@@ -329,7 +348,7 @@ Claude Opus 5.5 (`claude-opus-5-5`), dev-story, 2026-11-27.
 - Limite connue : humidité à 100 % **et** dB à 3 chiffres ensemble dépasseraient d'environ 3 px. Cas improbable, non traité.
 - Validation après reprise : typecheck 0, lint 0, `npm test` 0 (58 fichiers, 571 tests), `test:layout` 0, `VITE_HA_TOKEN= npm run build` 0.
 
-**AC 12 (preuve iPad) :** pas encore faite, elle revient à Florian.
+**AC 12 (preuve iPad) :** validée par Florian sur l'iPad le 2026-11-27, après le déploiement de 558aa62.
 
 ### Completion Notes List
 
@@ -388,10 +407,12 @@ Claude Opus 5.5 (`claude-opus-5-5`), dev-story, 2026-11-27.
 - `src/widgets/RoomRow.tsx` (A), `src/widgets/RoomRow.test.tsx` (A)
 - `src/widgets/RoomSensorCard.tsx` (D), `src/widgets/RoomSensorCard.test.tsx` (D)
 - `src/widgets/TileTempChart.tsx` (D), `src/widgets/TileTempChart.test.tsx` (D)
-- `_bmad-output/implementation-artifacts/13-1-squelette-accueil-par-domaine.md` (M), `sprint-status.yaml` (M)
+- `_bmad-output/implementation-artifacts/13-1-squelette-accueil-par-domaine.md` (M), `sprint-status.yaml` (M), `deferred-work.md` (M, revue de code)
 
 ## Change Log
 
 - 2026-11-27 — D1 à D4 ratifiées par Florian ; AC 13.1 d'`epics.md` alignée (D1/D2).
 - 2026-11-27 — Story créée (create-story) après la SCP du 2026-11-27 : 13-1 de backlog à ready-for-dev, epic-13 de backlog à in-progress.
 - 2026-11-27 — Implémentation (dev-story). Décisions Florian : AC 9 amendée (une 5ᵉ ligne de pièce tient), F2 tranché (valeurs atténuées hors ligne, tampon compact). Test WebKit étendu à la largeur des lignes de pièce. Reste : preuve iPad (10.6 / AC 12).
+- 2026-11-27 — Preuve iPad validée par Florian ; story en review.
+- 2026-11-28 — Code review : D1 tranchée (tampon sans heure → « — »), 8 patchs appliqués (heure de la mesure périmée la plus ancienne, dB dans la garde hors ligne, tests de `RoomSensorCard` repris, batteries et socket perdue mesurées, fuseau épinglé sur WebKit, TD-9 nettoyée, `vitest` épinglé), 5 points différés dans `deferred-work.md`. Story en done.

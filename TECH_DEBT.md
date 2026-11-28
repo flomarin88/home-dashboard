@@ -208,37 +208,42 @@ _Source: U1 rework (2026-07-20) — floor pills replaced by a floor-grouped home
 
 > **✅ Test posé (13.1, 2026-11-27)** : `src/pages/HomeByDomain.layout.test.tsx`, lancé par
 > `npm run test:layout` (vitest browser mode + Playwright **WebKit**, Tailwind compilé, cadre
-> 1024×748 qui reproduit `KioskShell`). Il rend l'accueil avec le contenu maximal connu et
-> mesure **par rectangles** (`getBoundingClientRect`, jamais `scrollHeight`, cf. note
-> d'instrument) que chaque colonne contient son contenu et que la grille s'arrête à 748 − 24.
-> Branché en CI (`ci.yml`) et au déploiement (`deploy.yml`) ; pas en pre-commit (coût du
-> lancement de WebKit, décision D4). Marge mesurée le 2026-11-27 : 113 px dans Ambiance, 222 px
-> dans Maison (une 5ᵉ ligne de pièce tient, une 6ᵉ déborde de 35 px). Il mesure aussi la
-> largeur des lignes de pièce hors ligne (valeurs + tampon « HH:MM ») : 10,6 px de marge sur le
-> Salon, la ligne la plus large. Il couvre l'accueil
-> seulement, pas les pages de détail. **La preuve iPad reste due** à chaque changement de
-> gabarit : WebKit desktop, sans SF Pro sur le runner Linux, ce n'est pas iPadOS 16.6.
+> 1024×748 qui reproduit `KioskShell`, fuseau `Europe/Paris` épinglé sur le contexte du
+> navigateur). Il rend l'accueil avec le contenu maximal connu et mesure **par rectangles**
+> (`getBoundingClientRect`, jamais `scrollHeight`, cf. note d'instrument) que chaque colonne
+> contient son contenu, que rien ne dépasse 748 − 24, et que les lignes de pièce hors ligne
+> tiennent en largeur (valeurs + tampon compact, sans chevauchement). Trois états mesurés :
+> pièces hors ligne avec heure, socket perdue (toutes les tuiles en variante périmée), dB du
+> Salon jamais vu (tampon sans heure, « — »). Branché en CI (`ci.yml`) et au déploiement
+> (`deploy.yml`) ; pas en pre-commit (coût du lancement de WebKit, décision D4).
+>
+> Marges mesurées le 2026-11-28 :
+>
+> - hauteur : 113 px dans Ambiance, 222 px dans Maison (socket perdue : 197 / 340 px). Une 5ᵉ
+>   ligne de pièce tient, une 6ᵉ déborde de 35 px ;
+> - largeur : 10,6 px sur le Salon (valeurs + « HH:MM »), la ligne la plus large ; 36,9 px avec
+>   le tampon sans heure.
+>
+> Il couvre l'accueil seulement, pas les pages de détail. **La preuve iPad reste due** à chaque
+> changement de gabarit : WebKit desktop, sans SF Pro sur le runner Linux, ce n'est pas
+> iPadOS 16.6.
 
 _Source: bug « carte du bas rognée » (2026-07-25), trouvé sur l'iPad, diagnostiqué
 en reproduisant `main` contraint à 1024×748 dans Chrome._
 
-- **What:** rien ne vérifie automatiquement que la home tient dans les 748px du
-  viewport PWA de l'iPad. La dérivation des colonnes (`GRID_COLS`, `Home.tsx`)
-  rend impossible le désaccord colonnes/tuiles qui a causé CE bug, mais une tuile
-  plus haute, une police plus grande ou une 5ᵉ tuile déborderaient toujours sans
-  qu'aucun test ne bronche. jsdom ne fait pas de layout : seul un navigateur réel
-  peut mesurer.
-- **Why deferred:** demanderait un harnais de test navigateur (Playwright ou
-  vitest browser mode) — hors périmètre d'un fix de bug d'une ligne.
-- **Payback trigger:** au 3ᵉ bug de débordement du kiosque, ou à l'arrivée d'un
-  harnais navigateur pour une autre raison. En attendant, le garde-fou est
-  manuel : mesurer `stage.scrollHeight` vs `clientHeight` avec `main` contraint à
-  1024×748 dans Chrome avant toute modification de la grille de la home.
+- **What (historique, avant 13.1):** rien ne vérifiait automatiquement que la home
+  tenait dans les 748px du viewport PWA de l'iPad. jsdom ne fait pas de layout :
+  seul un navigateur réel peut mesurer. La grille par étage de l'époque a disparu
+  avec la refonte par domaine (TD-8, soldée).
 - **Note d'instrument:** le DIAG embarqué (`0c75dfa`) rapportait `ovf 0` sur
   l'iPad là où Chrome mesurait 56px de dépassement. WebKit n'a pas remonté le
   débordement des descendants dans le `scrollHeight` d'un `flex-col` +
   `overflow:hidden`. **Ne pas refaire confiance à cette mesure sur ce moteur.**
-- **Payback planifié (SCP 2026-11-27) :** story **13.1** (squelette de l'accueil par domaine) doit poser le test de hauteur par colonne (~630 px, UX-DR25). Conséquence à trancher en create-story 13.1 : un **harnais navigateur** est nécessaire (jsdom ne fait pas de layout). Piste privilégiée : Playwright avec le moteur **WebKit** (le plus proche du kiosque, cf. note d'instrument ci-dessus), à 1024×748 ; il reste un moteur desktop, donc la preuve iPad reste due.
+- **Reste ouvert:** les pages de détail ne sont pas mesurées ; le texte qui déborde
+  d'une boîte de hauteur fixe et les valeurs hors plage ne sont pas couverts (cf.
+  `deferred-work.md`, revue de code 13.1). Déclencheur : une page de détail qui
+  déborde sur l'iPad, ou une story qui ajoute du contenu à l'accueil (le test doit
+  alors être enrichi du nouveau contenu maximal).
 
 ## TD-10 — Avis react-router non corrigeable par bump · severity: low (non exploitable ici)
 
