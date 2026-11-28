@@ -27,3 +27,19 @@ export const SPARKLINE_HOURS = 24;
  * compare to (UX-DR34, Story 13.2). Upstairs rooms compare to the A/C setpoint.
  */
 export const SALON_TARGET_C = 20;
+
+/**
+ * Longest a camera live view stays open (Story 4.2, AC 12, decision D3): the
+ * cameras run on BATTERY and the kiosk has no automatic return to the home, so
+ * a live view left open would drain a camera in days. Counted from the tap;
+ * the page shows the countdown. To retune after measuring the battery cost.
+ */
+export const CAMERA_LIVE_MAX_MS = 60_000;
+
+/**
+ * How long a live view may take to show its first frame before « Direct
+ * indisponible » (Story 4.2, AC 9): a sleeping battery camera needs several
+ * seconds to wake. Below this, a slow wake would read as a failure. To
+ * recalibrate with Task 0.2's measured wake time.
+ */
+export const CAMERA_CONNECT_TIMEOUT_MS = 15_000;

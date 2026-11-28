@@ -382,7 +382,7 @@ So that je vois ce qui se passe chez moi.
 
 **Given** un flux live indisponible/instable [À RISQUE]
 **When** le live échoue
-**Then** l'app bascule sur des **snapshots rafraîchis** (repli documenté), sans écran blanc (AD-6)
+**Then** l'app revient à l'aperçu avec « Direct indisponible » et propose un **nouvel aperçu au geste** (un snapshot par toucher, jamais en boucle : batterie, FR8), sans écran blanc (AD-6) _(amendé le 2026-11-28, story 4.2 décision D2 : des snapshots rafraîchis automatiquement réveilleraient la caméra en boucle)_
 
 ### Story 4.3: Page Caméras — historique
 

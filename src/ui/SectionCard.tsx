@@ -13,6 +13,7 @@ export function SectionCard({
   title,
   icon,
   right,
+  stale = false,
   children,
   className = "",
 }: {
@@ -21,13 +22,15 @@ export function SectionCard({
   icon?: ReactNode;
   /** Optional content at the heading's right end (e.g. a hint, Story 13.6). */
   right?: ReactNode;
+  /** Socket lost (AD-6): dashed stale border instead of the hairline (Story 4.2). */
+  stale?: boolean;
   /** Optional — a zone can render as an empty titled card until its feature lands. */
   children?: ReactNode;
   className?: string;
 }) {
   return (
     <section
-      className={`rounded-lg border border-card-border bg-card-fill p-4 shadow-card backdrop-blur-glass ${className}`}
+      className={`rounded-lg border ${stale ? "border-dashed border-stale" : "border-card-border"} bg-card-fill p-4 shadow-card backdrop-blur-glass ${className}`}
     >
       {right ? (
         <div className="mb-3 flex items-center gap-2">

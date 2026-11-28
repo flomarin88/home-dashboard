@@ -4,6 +4,7 @@ import { ClimateTile } from "../widgets/ClimateTile";
 import { LightTile } from "../widgets/LightTile";
 import { CoursesTile } from "../widgets/CoursesTile";
 import { PlantTile } from "../widgets/PlantTile";
+import { OutdoorCard } from "../widgets/OutdoorCard";
 import { lights, vacuum, climate, type RoomId } from "../entities";
 import { SectionCard } from "../ui/SectionCard";
 import { ThermometerIcon, HouseIcon } from "../ui/SectionIcons";
@@ -26,13 +27,15 @@ const AMBIANCE_ROOMS: readonly RoomId[] = [
  * - left « Ambiance » (312px): the A/C tile, then one compact `RoomRow` per room;
  * - centre « Scènes & automatisations »: ABSENT until 13.3 — the grid stays at 2
  *   columns rather than showing an empty hole (decision D1);
- * - right « Maison »: vacuum, groceries, the mapped lights (full `LightTile`
- *   until 13.4 brings the summary tile + `/lumieres`, decision D2), watering
- *   (moved out of the top bar).
+ * - right: the « Extérieur » camera card (Story 4.2, UX-DR39 — state and
+ *   battery only, never an image; hidden without a mapped camera), then
+ *   « Maison »: vacuum, groceries, the mapped lights (full `LightTile` until
+ *   13.4 brings the summary tile + `/lumieres`, decision D2), watering (moved
+ *   out of the top bar). « Maison » takes the rest of the height (`flex-1`).
  *
  * Coming next, each as a card in this frame: trend + gap colour on the rows
- * (13.2), scenes (13.3), lights / shutters summary tiles and pages (13.4, 13.5),
- * the Tesla card (12.1 rework) and the « Extérieur » camera card (4.2 rework).
+ * (13.2), scenes (13.3), lights / shutters summary tiles and pages (13.4, 13.5)
+ * and the Tesla card (12.1 rework, above « Extérieur »).
  * No placeholder for any of them: an empty « bientôt » card is noise on a
  * glance screen and would have to be measured against the height budget anyway.
  *
@@ -74,6 +77,7 @@ export function HomeByDomain() {
         data-testid="home-col"
         className="flex min-h-0 flex-col gap-grid-gap"
       >
+        <OutdoorCard />
         <SectionCard
           title="Maison"
           icon={<HouseIcon />}

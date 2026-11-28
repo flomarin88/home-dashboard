@@ -33,3 +33,13 @@ export function HouseIcon({ size = 14 }: { size?: number }) {
     </svg>
   );
 }
+
+/** Video camera — the « Extérieur » card and the `/cameras` page (Story 4.2). */
+export function CameraIcon({ size = 14 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} {...svgProps}>
+      <rect x="2" y="7" width="14" height="10" rx="2" />
+      <path d="m16 11 6-3v8l-6-3" />
+    </svg>
+  );
+}

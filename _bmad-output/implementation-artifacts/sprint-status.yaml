@@ -113,7 +113,7 @@ development_status:
   # Epic 4 — Sécurité & caméras
   epic-4: in-progress  # démarré 2026-11-26 — 4.2 contextualisée (create-story) ; caméras Reolink sur batterie (pas Arlo)
   4-1-armer-desarmer: backlog
-  4-2-page-cameras-vue-live: ready-for-dev  # ⚠️ AC 2-5 (tuile RDC) remplacés par la carte Extérieur (SCP 2026-11-27, UX-DR39) : create-story de reprise avant dev ; story contextualisée 2026-11-26 ; live à la demande (batterie), tuile accueil sans image, useCamera (@hakit) sans src/media/ ; Task 0 = types de flux + réveil batterie
+  4-2-page-cameras-vue-live: review  # dev-story 2026-11-28 (700 tests, 16 WebKit, revue fraîche : 2 P1 + 6 P2 corrigés) ; Task 0 HA + preuve iPad dues ; risque : délai de fermeture du flux par HA à mesurer ; REPRISE create-story 2026-11-28 : carte Extérieur (UX-DR39, colonne droite, avant Maison) au lieu de la tuile RDC, PageHeader (13.6) ; D1 état de passage (_personne en lecture), D2 repli « Nouvel aperçu » au geste, D3 60 s + compte à rebours, D4 lecteur maison à ratifier ; Task 0 = types de flux, réveil, ids _personne, état endormi ; story contextualisée 2026-11-26
   4-3-page-cameras-historique: backlog
   4-4-prise-d-ecran-sur-detection: backlog  # ajoutée SCP 2026-11-27 ; règles proposées à valider en create-story ; Task 0 = écran toujours allumé
   epic-4-retrospective: optional

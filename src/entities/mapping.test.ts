@@ -11,6 +11,8 @@ import {
   climate,
   electricityConfig,
   calendarsConfig,
+  camerasConfig,
+  auxEntityIds,
   assertCanonicalMapping,
   assertWellFormedAuxIds,
   assertWellFormedStatisticIds,
@@ -387,5 +389,48 @@ describe("placeholder guard", () => {
       },
     ];
     expect(() => assertNoPlaceholders(real)).not.toThrow();
+  });
+});
+
+describe("cameras mapping (Story 4.2)", () => {
+  it("exposes Entrée then Jardin, each with camera, battery and person ids", () => {
+    const { cameras } = camerasConfig();
+    expect(cameras.map((c) => c.label)).toEqual(["Entrée", "Jardin"]);
+    for (const c of cameras) {
+      expect(c.cameraEntityId).toMatch(/^camera\.[a-z_]+_fluide$/);
+      expect(c.batteryEntityId).toMatch(/^sensor\.[a-z_]+_batterie$/);
+      expect(c.personEntityId).toMatch(/^binary_sensor\.[a-z_]+_personne$/);
+    }
+  });
+
+  it("registers the six ids for aux well-formedness validation", () => {
+    expect(() => assertWellFormedAuxIds()).not.toThrow();
+    const ids = camerasConfig().cameras.flatMap((c) => [
+      c.cameraEntityId,
+      c.batteryEntityId,
+      c.personEntityId,
+    ]);
+    expect(ids).toHaveLength(6);
+    // Registered in the default list, so the dev-time gate really covers them.
+    for (const id of ids) expect(auxEntityIds()).toContain(id);
+  });
+
+  it("never maps a siren, a projector, a pre-siren button or a noisy detector (no undo, cats and wind)", () => {
+    const serialised = JSON.stringify(camerasConfig());
+    for (const forbidden of [
+      /siren\./,
+      /_pre_sirene/,
+      /light\.[a-z_]*projecteur/,
+      /_mouvement/,
+      /_animal/,
+      /_vehicule/,
+      /hub_mini/,
+    ]) {
+      expect(serialised).not.toMatch(forbidden);
+    }
+  });
+
+  it("keeps cameras OUT of ENTITIES (no generic widget picks them up by domain)", () => {
+    expect(ENTITIES.some((e) => e.entityId.startsWith("camera."))).toBe(false);
   });
 });

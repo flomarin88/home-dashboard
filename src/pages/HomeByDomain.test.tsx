@@ -26,6 +26,9 @@ vi.mock("../widgets/LightTile", () => ({
 vi.mock("../widgets/PlantTile", () => ({
   PlantTile: () => <div>stub:plant</div>,
 }));
+vi.mock("../widgets/OutdoorCard", () => ({
+  OutdoorCard: () => <div>stub:outdoor</div>,
+}));
 
 import { HomeByDomain } from "./HomeByDomain";
 import { HOME_COLUMNS } from "./home-columns";
@@ -60,6 +63,18 @@ describe("HomeByDomain (Story 13.1 — domain columns)", () => {
     const firstRow = within(left).getAllByTestId("room-row")[0];
     expect(
       climate.compareDocumentPosition(firstRow) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("puts the « Extérieur » card at the top of the right column, before « Maison » (Story 4.2)", () => {
+    render(<HomeByDomain />);
+    const [left, right] = screen.getAllByTestId("home-col");
+    expect(within(left).queryByText("stub:outdoor")).toBeNull();
+    const outdoor = within(right).getByText("stub:outdoor");
+    expect(right.firstElementChild).toBe(outdoor);
+    expect(
+      outdoor.compareDocumentPosition(within(right).getByRole("heading")) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });

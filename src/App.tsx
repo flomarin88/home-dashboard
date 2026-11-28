@@ -18,6 +18,7 @@ import { ClimateDetail } from "./pages/ClimateDetail";
 import { CoursesDetail } from "./pages/CoursesDetail";
 import { ElectricityDetail } from "./pages/ElectricityDetail";
 import { AgendaDetail } from "./pages/AgendaDetail";
+import { CamerasDetail } from "./pages/CamerasDetail";
 
 function AppRoutes() {
   return (
@@ -30,6 +31,7 @@ function AppRoutes() {
       <Route path="/courses" element={<CoursesDetail />} />
       <Route path="/electricite" element={<ElectricityDetail />} />
       <Route path="/agenda" element={<AgendaDetail />} />
+      <Route path="/cameras" element={<CamerasDetail />} />
     </Routes>
   );
 }

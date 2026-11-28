@@ -680,6 +680,73 @@ En cas d'échec : **dernière réponse connue + tuile atténuée**, jamais de bl
 
 ---
 
+## Caméras — Extérieur et direct (Story 4.2)
+
+Deux caméras **Reolink sur batterie**, « Entrée » et « Jardin », reliées à un **Home Hub Mini**
+(intégration Reolink de HA). Elles dorment ; chaque flux live, et très probablement chaque
+snapshot, les réveille. Tout le design découle de là : **aucune surface du kiosque ne tient un
+flux ouvert sans geste explicite** (FR8).
+
+### Contrat d'interface (⚠️ le code du dashboard en dépend)
+
+Ids relevés par Florian le 2026-11-26, centralisés dans `camerasConfig()` (`src/entities/mapping.ts`).
+
+| Rôle                                 | Entrée                          | Jardin                          | Lu par                                                     |
+| ------------------------------------ | ------------------------------- | ------------------------------- | ---------------------------------------------------------- |
+| Caméra (flux « Fluent », basse déf.) | `camera.entree_fluide`          | `camera.jardin_fluide`          | état → « Indisponible » ; média sur `/cameras` seulement   |
+| Batterie (`%`)                       | `sensor.entree_batterie`        | `sensor.jardin_batterie`        | carte Extérieur, page                                      |
+| Personne détectée                    | `binary_sensor.entree_personne` | `binary_sensor.jardin_personne` | carte Extérieur (« Personne détectée », « Calme · HH:MM ») |
+
+Les deux `binary_sensor.*_personne` sont **déduits** du motif de la liste relevée : à confirmer
+(Task 0.5 de la story 4.2). Un nom faux ne casse rien, la ligne affiche alors la batterie sans
+état de passage.
+
+**Volontairement non mappés** :
+
+- sirènes (`siren.*`), boutons de pré-sirène, projecteurs (`light.*_projecteur`) : un effet
+  physique qu'un enfant déclencherait depuis l'écran mural, sans undo possible ;
+- tous les réglages (`number.*`, `select.*`, `switch.*`, `update.*`, tout `hub_mini_*`) : leur
+  place est l'appli Reolink ;
+- `binary_sensor.*_mouvement|animal|vehicule` : chats, vent et phares les déclenchent ; seul
+  `_personne` compte (règle partagée avec la future prise d'écran, story 4.4).
+
+### Politique batterie
+
+- **Accueil (carte « Extérieur »)** : aucune image. Nom, état en mots, batterie, lus sur des
+  capteurs HA poussés par le Hub, qui ne réveillent pas la caméra. Le « dernier passage » vient de
+  l'historique du capteur de personne depuis minuit (pas de son `last_changed`, remis à l'heure de
+  chaque redémarrage de HA).
+- **Page `/cameras`** : **un** aperçu par caméra à l'ouverture (`camera_proxy` signé via
+  `useCamera`, jamais `entity_picture`, dont le jeton tourne et rechargerait l'image toutes les
+  ~5 min). Aucun rafraîchissement automatique.
+- **Direct** : au toucher seulement, une caméra à la fois, HLS (natif sur le Safari du kiosque).
+  Il s'arrête sur « Arrêter », en quittant la page, quand l'écran se met en veille, et au bout de
+  **60 s** (`CAMERA_LIVE_MAX_MS`, compte à rebours affiché). Pas d'erreur avant 15 s
+  (`CAMERA_CONNECT_TIMEOUT_MS`) : une caméra endormie met plusieurs secondes à se réveiller.
+- **⚠️ Ce que la caméra voit vraiment** : l'app arrête de **lire** le flux au bout de 60 s, mais
+  c'est HA qui ferme le flux, après son propre délai d'inactivité. Ce délai serait de l'ordre de
+  5 min (valeur citée de mémoire en revue, **non vérifiée**). Si c'est le cas, chaque direct garde
+  la caméra éveillée ~6 min, pas 1 min. À mesurer : l'état de `camera.entree_fluide` passe de
+  `streaming` à `idle` combien de temps après « Arrêter » ? Vérifier aussi que l'option
+  « Précharger le flux » de la caméra est **désactivée** dans HA.
+- **Direct en échec** : retour à l'aperçu, « Direct indisponible », et un bouton « Nouvel aperçu »
+  qui prend **un** snapshot par toucher.
+
+### Observations à faire (Task 0 de la story 4.2)
+
+À consigner ici une fois relevées :
+
+- `camera/capabilities` → `frontend_stream_types` (le direct suppose `hls`). Console du tableau
+  de bord HA :
+  `await document.querySelector("home-assistant").hass.callWS({type: "camera/capabilities", entity_id: "camera.entree_fluide"})` ;
+- délai jusqu'à la première image d'un direct (calibre les 15 s) ;
+- coût batterie d'une journée normale, et si un aperçu réveille la caméra ou sort d'un cache du Hub ;
+- état HA d'une caméra **endormie** (`idle` attendu : si c'est `unavailable`, la carte afficherait
+  « Indisponible » presque en permanence) ;
+- durée d'une détection `_personne` (passage `on` puis retour à `off`).
+- délai entre « Arrêter » et le retour de la caméra à `idle` (fermeture du flux par HA) ;
+  option « Précharger le flux » désactivée.
+
 ## Climatisation — étage (Story 2.6)
 
 **Aucun setup HA custom requis** : contrairement aux poubelles/tortues, la clim est une

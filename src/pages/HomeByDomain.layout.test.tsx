@@ -10,7 +10,9 @@ import "../index.css";
  * The home is rendered with the MAXIMUM known content: the 4 rooms offline with
  * a last value + timestamp (the widest line 2) and their module batteries, the
  * A/C running, the vacuum cleaning, a non-empty grocery list, the light on with
- * its brightness and colour-temperature rows, watering due. It sits in a
+ * its brightness and colour-temperature rows, watering due, and the
+ * « Extérieur » card (4.2) with a person detected at the Entrée and a passage
+ * timed at the Jardin (or its offline pill when the socket is lost). It sits in a
  * 1024×748 frame that reproduces `KioskShell` (p-6, TopBar, gap-grid-gap).
  *
  * Three states, each measured (height + room-row width):
@@ -51,7 +53,14 @@ vi.mock("@hakit/core", () => {
     useEntity: (id: string) => {
       // Before the room branch: the module batteries are also
       // `sensor.interieur_*` and must stay visible in the maximum content.
+      // The camera batteries at 100 %, the widest value (Story 4.2).
+      if (id === "sensor.entree_batterie" || id === "sensor.jardin_batterie")
+        return entity("100");
       if (id.includes("batterie")) return entity("80");
+      // Story 4.2: both cameras up, the Entrée detecting a person right now.
+      if (id.startsWith("camera.")) return entity("idle");
+      if (id === "binary_sensor.entree_personne") return entity("on");
+      if (id === "binary_sensor.jardin_personne") return entity("off");
       if (id.startsWith("sensor.interieur")) {
         if (!hass.roomsOnline) return entity("unavailable");
         if (hass.unseen && id.includes(hass.unseen))
@@ -104,7 +113,11 @@ vi.mock("@hakit/core", () => {
         ? [{ s: "30.0", lu: 1 }]
         : id.includes("carbone")
           ? [{ s: "1000", lu: 1 }]
-          : [],
+          : id.includes("_personne")
+            ? // A passage at local midnight: always « today », whatever the
+              // hour the suite runs (review: `now - 5 min` failed before 00:05).
+              [{ s: "on", lu: new Date().setHours(0, 0, 0, 0) / 1000 }]
+            : [],
       coordinates: [],
       timeline: [],
       loading: false,
@@ -130,6 +143,7 @@ vi.mock("../nutriclaude", () => ({
 import { HomeByDomain } from "./HomeByDomain";
 import { KioskFrame } from "../test/kiosk-frame";
 import {
+  expectInside,
   STAGE_PADDING,
   VIEWPORT_H,
   contentExtent,
@@ -168,10 +182,13 @@ function expectFitsHeight(state: string) {
     document.querySelectorAll('[data-testid="home-col"]'),
   );
   expect(columns).toHaveLength(2);
-  // The section card stretches to the column (flex-1), so measure what is
-  // INSIDE it: the card's content block, plus the card's bottom padding.
+  // The column's LAST section card stretches to the column (flex-1), so
+  // measure what is INSIDE it: its content block (its last child — since 4.2
+  // the right column opens with the « Extérieur » card, whose heading row is
+  // also a `section > div`), plus the card's bottom padding.
   const contentBottom = (col: Element) => {
-    const content = col.querySelector("section > div")!;
+    const cards = col.querySelectorAll("section");
+    const content = cards[cards.length - 1].lastElementChild!;
     return (
       lowestDescendantBottom(content) +
       parseFloat(getComputedStyle(content.parentElement!).paddingBottom)
@@ -209,6 +226,27 @@ function expectFitsHeight(state: string) {
     VIEWPORT_H - STAGE_PADDING + 0.5,
   );
   return report;
+}
+
+/**
+ * The « Extérieur » card (4.2, AC 6): present, on top of the right column,
+ * each camera row (and its heading) wholly inside the card — a clipped row
+ * would still let the page « fit ».
+ */
+function expectOutdoorCardHolds(state: string): string {
+  const button = document.querySelector(
+    'button[aria-label="Extérieur — ouvrir les caméras"]',
+  );
+  expect(button, `[${state}] Extérieur card missing`).not.toBeNull();
+  const card = button!.querySelector("section")!;
+  const rows = Array.from(card.querySelectorAll("li"));
+  expect(rows).toHaveLength(2);
+  const spare = expectInside(
+    card,
+    [card.firstElementChild!, ...rows],
+    `[${state}] Extérieur`,
+  );
+  return `[${state}] Extérieur card ${card.getBoundingClientRect().height.toFixed(1)}px high, rows ${spare.bottom.toFixed(1)}px spare below, ${spare.right.toFixed(1)}px right`;
 }
 
 function roomRow(label: string) {
@@ -283,7 +321,10 @@ describe("HomeByDomain — fits 1024×748 with the maximum known content (WebKit
   });
 
   it("live, longest gap texts and both arrows: columns hold, rows fit", async () => {
-    const { getAllByText, getAllByRole } = render(<Home />);
+    const { getAllByText, getAllByRole, getByText } = render(<Home />);
+    // Highest Extérieur content (4.2): a person detected + a timed passage.
+    expect(getByText("Personne détectée")).toBeTruthy();
+    expect(getByText(/^Calme · \d\d:\d\d$/)).toBeTruthy();
     // Widest LIVE content (13.2): gap texts + ↑ arrows on every row.
     expect(getAllByText(/\/ clim$/)).toHaveLength(3);
     expect(getAllByText(/\/ obj\. 20°$/)).toHaveLength(1);
@@ -292,6 +333,7 @@ describe("HomeByDomain — fits 1024×748 with the maximum known content (WebKit
     console.info(
       [
         ...expectFitsHeight("live"),
+        expectOutdoorCardHolds("live"),
         ...expectRoomRowsFitWidth("live", undefined, false),
       ].join("\n"),
     );
@@ -328,6 +370,7 @@ describe("HomeByDomain — fits 1024×748 with the maximum known content (WebKit
     console.info(
       [
         ...expectFitsHeight("socket lost"),
+        expectOutdoorCardHolds("socket lost"),
         ...expectRoomRowsFitWidth("socket lost"),
       ].join("\n"),
     );

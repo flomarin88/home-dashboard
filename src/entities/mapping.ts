@@ -564,6 +564,66 @@ export function calendarsConfig(): readonly CalendarRef[] {
   return CALENDARS;
 }
 
+/**
+ * Outdoor cameras (Story 4.2, FR8, UX-DR39) — two BATTERY Reolink cameras,
+ * « Entrée » and « Jardin », behind a Home Hub Mini (NOT Arlo: FR8 corrected by
+ * the SCP of 2026-11-27). Ids relevés by Florian on 2026-11-26; the
+ * `binary_sensor.*_personne` names follow the pattern of that list and are
+ * confirmed by Task 0.5.
+ *
+ * Kept OUT of `ENTITIES` on purpose: no generic widget must pick a camera up by
+ * domain, because any surface that touches a camera can wake it and drain its
+ * battery. Only the « Extérieur » card (state + battery, no image) and the
+ * `/cameras` page (one preview, live on tap) read these ids.
+ *
+ * - `camera.*_fluide`: the secondary « Fluent » stream (low definition) — ample
+ *   for a ~450px tile, less bitrate; the main « Clair » stream is not exposed.
+ * - `binary_sensor.*_personne` ONLY: `_mouvement`, `_animal` and `_vehicule`
+ *   fire on cats, wind and headlights (rule shared with Story 4.4).
+ *
+ * Deliberately NOT mapped (see docs/home-assistant.md): sirens, pre-siren
+ * buttons and projectors (a physical effect a child could trigger from a wall
+ * screen, with no undo — FR-T5 precedent), every setting (`number.*`,
+ * `select.*`, `switch.*`, `update.*`, any `hub_mini_*`: the Reolink app's job).
+ */
+export interface CameraRef {
+  /** Human label shown on the card and the page. */
+  readonly label: string;
+  /** `camera.*` — state decides « Indisponible »; media only via `useCamera`. */
+  readonly cameraEntityId: string;
+  /** `sensor.*` battery, `%`. */
+  readonly batteryEntityId: string;
+  /** `binary_sensor.*_personne` — `on` while a person is detected. */
+  readonly personEntityId: string;
+}
+
+export interface CamerasConfig {
+  /** Display order: Entrée, then Jardin. */
+  readonly cameras: readonly CameraRef[];
+}
+
+const CAMERAS: CamerasConfig = {
+  cameras: [
+    {
+      label: "Entrée",
+      cameraEntityId: "camera.entree_fluide",
+      batteryEntityId: "sensor.entree_batterie",
+      personEntityId: "binary_sensor.entree_personne",
+    },
+    {
+      label: "Jardin",
+      cameraEntityId: "camera.jardin_fluide",
+      batteryEntityId: "sensor.jardin_batterie",
+      personEntityId: "binary_sensor.jardin_personne",
+    },
+  ],
+};
+
+/** The outdoor cameras (Story 4.2). An empty list hides the card and the page. */
+export function camerasConfig(): CamerasConfig {
+  return CAMERAS;
+}
+
 /** The single sensor entity for a (room, measure), or undefined if unmapped. */
 export function sensor(
   room: RoomId,
@@ -652,7 +712,17 @@ const AUX_ENTITY_IDS: readonly string[] = [
   ELECTRICITY.pricePleinesEntityId,
   ELECTRICITY.nextSwitchEntityId,
   ...CALENDARS.map((c) => c.entityId),
+  ...CAMERAS.cameras.flatMap((c) => [
+    c.cameraEntityId,
+    c.batteryEntityId,
+    c.personEntityId,
+  ]),
 ];
+
+/** The auxiliary ids validated by `assertWellFormedAuxIds` (for tests). */
+export function auxEntityIds(): readonly string[] {
+  return AUX_ENTITY_IDS;
+}
 
 export function assertWellFormedAuxIds(
   ids: readonly string[] = AUX_ENTITY_IDS,

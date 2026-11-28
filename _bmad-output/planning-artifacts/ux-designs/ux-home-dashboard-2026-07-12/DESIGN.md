@@ -236,7 +236,8 @@ Visual specs only — behavior lives in EXPERIENCE.md.
 | **Summary tile** | Lumières / Volets: domain accent, "N allumées" / "N ouverts", one group action with undo, rest of the tile opens the page (UX-DR35). |
 | **Scene / Automation** | Scene: 76px button, icon + name. Automation: icon + name + next run in words + "Active / Suspendue" pill (UX-DR36). |
 | **Tesla card** | Level + range + charging state, level bar with limit marker, cabin row with local −/+ and "Lancer la clim à N°" (UX-DR38). |
-| **Extérieur card** | One row per camera: name, state in words, battery — **no image on the home** (battery) (UX-DR39). |
+| **Extérieur card** | One row per camera (32px): camera icon + name, state in words (« Personne détectée » in alert colour, « Calme · HH:MM » for today's last passage, « Calme », « Indisponible »), battery — **no image on the home** (battery). The whole card is ONE button to `/cameras`; socket lost → dashed border + « Hors ligne » in the heading (UX-DR39, Story 4.2). |
+| **Camera card** (/cameras) | Header (icon + name + battery), a 16:9 image zone with a bottom-left badge (« Aperçu · HH:MM » = load time, « Connexion… », « ● En direct · m:ss » on an alert tint with a 2px alert outline round the zone), a 56px action row (« ▶ Voir en direct » / « ■ Arrêter », plus « Nouvel aperçu » after a failed live), then one status line (« S'arrête seul dans N s (batterie) », « Direct indisponible », « Direct arrêté · relancer ? »). One camera live at a time (Story 4.2). |
 | **Undo toast** | `{components.undo-toast}` — appears after a high-impact action; large high-contrast "Annuler" (≥52px) + visible countdown, 6–8s dwell. |
 
 ## Do's and Don'ts
