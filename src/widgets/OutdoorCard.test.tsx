@@ -111,7 +111,10 @@ describe("OutdoorCard (Story 4.2, UX-DR39)", () => {
   it("socket lost: dashed card + « Hors ligne », names and last battery kept, no passage state", () => {
     ha.connectionStatus = "disconnected";
     const { container } = renderCard();
-    expect(screen.getByText(/Hors ligne/)).toBeTruthy();
+    // The visible pill (the button's hidden name also says « Hors ligne »).
+    expect(
+      screen.getByText(/^Hors ligne/, { selector: "span.rounded-full" }),
+    ).toBeTruthy();
     expect(container.querySelector("section")!.className).toMatch(
       /border-dashed/,
     );
@@ -136,11 +139,37 @@ describe("OutdoorCard (Story 4.2, UX-DR39)", () => {
     renderCard();
     const buttons = screen.getAllByRole("button");
     expect(buttons).toHaveLength(1);
-    expect(buttons[0].getAttribute("aria-label")).toBe(
-      "Extérieur — ouvrir les caméras",
-    );
     fireEvent.click(buttons[0]);
     expect(screen.getByText("page caméras")).toBeTruthy();
+  });
+
+  it("VoiceOver reads every camera's state and battery in the button's name", () => {
+    ha.states["binary_sensor.jardin_personne"] = "on";
+    renderCard();
+    expect(
+      screen.getByRole("button", {
+        name: "Extérieur — Entrée : Calme · 08:12, Batterie 87 % ; Jardin : Personne détectée, Batterie 92 % — ouvrir les caméras",
+      }),
+    ).toBeTruthy();
+  });
+
+  it("VoiceOver name: « Indisponible » without battery, and « Hors ligne » when the socket is lost", () => {
+    ha.states["camera.entree_fluide"] = "unavailable";
+    const { unmount } = renderCard();
+    expect(
+      screen.getByRole("button", {
+        name: "Extérieur — Entrée : Indisponible ; Jardin : Calme, Batterie 92 % — ouvrir les caméras",
+      }),
+    ).toBeTruthy();
+    unmount();
+    ha.states["camera.entree_fluide"] = "idle";
+    ha.connectionStatus = "disconnected";
+    renderCard();
+    expect(
+      screen.getByRole("button", {
+        name: "Extérieur, Hors ligne — Entrée : Batterie 87 % ; Jardin : Batterie 92 % — ouvrir les caméras",
+      }),
+    ).toBeTruthy();
   });
 
   it("never touches camera media: no useCamera, no image, no video (battery)", () => {

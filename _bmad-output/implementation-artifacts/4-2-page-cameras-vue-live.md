@@ -78,7 +78,7 @@ Relevé par Florian le 2026-11-26 (liste d'entités collée en séance).
 
 4. **Obsolescence de la carte (AD-6).** Socket perdu → bordure dashed + `OfflinePill` dans l'emplacement `right` du titre (`SectionCard`), moule `VacuumTile` stale ; les lignes gardent nom et dernière batterie connue, sans état de passage (il pourrait être faux). Avant toute donnée → `Skeleton` par ligne. **Jamais de blanc.**
 
-5. **Toucher → `/cameras`.** Toute la carte est **un seul** `<button>` (cible ≥ 48 px, NFR2) qui navigue vers `/cameras`, avec un chevron « › » dans le titre comme sur la maquette. Aucun autre bouton dans la carte. `aria-label` = « Extérieur — ouvrir les caméras ».
+5. **Toucher → `/cameras`.** Toute la carte est **un seul** `<button>` (cible ≥ 48 px, NFR2) qui navigue vers `/cameras`, avec un chevron « › » dans le titre comme sur la maquette. Aucun autre bouton dans la carte. Nom accessible composé par `aria-labelledby` à partir de phrases masquées, avec l'état et la batterie de chaque caméra : « Extérieur — Entrée : Calme · 08:12, Batterie 87 % ; Jardin : Personne détectée, Batterie 92 % — ouvrir les caméras » (« Extérieur, Hors ligne — … » quand le socket est perdu) _(amendé le 2026-11-28 à la demande de Florian : l'ancien `aria-label` « Extérieur — ouvrir les caméras » masquait les états à VoiceOver, constat P2-4 de la revue)_.
 
 6. **L'accueil tient toujours à 1024×748 sans scroll (UX-DR25, TD-9).** `HomeByDomain.layout.test.tsx` rend la carte Extérieur dans ses états les plus hauts (personne détectée + heure, hors ligne avec `OfflinePill`) avec le contenu maximal déjà mesuré par 13.1/13.2, et vérifie : pas de débordement du stage, la colonne droite contient ses cartes, aucune ligne de caméra rognée. La marge mesurée de la colonne droite est consignée (référence avant la story : 222 px en ligne, 149 px socket perdu, 13.2).
 
@@ -363,6 +363,8 @@ Claude Opus 5.5 (claude-opus-5-5), dev-story du 2026-11-28.
 - `_bmad-output/implementation-artifacts/sprint-status.yaml`, ce fichier
 
 ## Change Log
+
+- 2026-11-28 — AC 5 amendé (Florian) : le nom VoiceOver de la carte Extérieur porte l'état et la batterie de chaque caméra (`aria-labelledby` sur des phrases masquées). Le modèle de contenu HTML du bouton (une `<section>` dedans) reste tel quel.
 
 - 2026-11-28 — **dev-story** : carte Extérieur, page `/cameras`, lecteur HLS, tests unitaires et WebKit, doc ; revue en contexte frais, 2 P1 et 6 P2 corrigés. Statut review ; Task 0 (Home Assistant) et preuve iPad (AC 15) dues par Florian.
 

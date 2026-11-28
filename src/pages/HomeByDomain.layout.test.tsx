@@ -234,9 +234,7 @@ function expectFitsHeight(state: string) {
  * would still let the page « fit ».
  */
 function expectOutdoorCardHolds(state: string): string {
-  const button = document.querySelector(
-    'button[aria-label="Extérieur — ouvrir les caméras"]',
-  );
+  const button = document.querySelector('[data-testid="outdoor-card"]');
   expect(button, `[${state}] Extérieur card missing`).not.toBeNull();
   const card = button!.querySelector("section")!;
   const rows = Array.from(card.querySelectorAll("li"));
