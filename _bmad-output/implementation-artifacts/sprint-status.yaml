@@ -165,7 +165,7 @@ development_status:
 
   # Epic 12 — Tesla : état et préconditionnement (ajouté 2026-10-03)
   epic-12: in-progress  # démarré 2026-10-03 — 12.1 contextualisée (create-story). Intégration Tesla Fleet active, commandes vérifiées par Florian
-  12-1-tesla-coup-d-oeil-lecture: ready-for-dev  # ⚠️ tuile 5ᵉ colonne RDC remplacée par la carte colonne droite (SCP 2026-11-27, UX-DR38) : create-story de reprise avant dev ; story contextualisée 2026-10-03 ; Task 0 = observer la voiture endormie (statut off : valeurs gardées ou unavailable ?) ; preuve device = 5 colonnes RDC
+  12-1-tesla-coup-d-oeil-lecture: review  # dev-story 2026-11-28 (755 tests, 20 WebKit, revue fraîche : 0 P0/P1, 6 P2 corrigés, TD-12) ; carte 178 px, colonne droite 36 px de marge ; Task 0 + preuve iPad + format des températures dus ; REPRISE create-story 2026-11-28 : carte en tête de la colonne droite (UX-DR38) au lieu de la 5ᵉ colonne RDC, PageHeader, nom VoiceOver composé ; Courses retirée de l'accueil (Florian) ; budget mesuré ≈ 160 px sans Courses ; D1 disposition (Maison 3 colonnes / carte réduite), D2 accès /courses, à ratifier ; Task 0 = voiture endormie ; story contextualisée 2026-10-03
   12-2-preconditionner-la-voiture: backlog
   12-3-regler-la-recharge: backlog
   12-4-verrouiller-a-distance: backlog  # optionnelle — verrouiller seulement, jamais déverrouiller (FR-T5)

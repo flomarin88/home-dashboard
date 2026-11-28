@@ -43,3 +43,28 @@ export function CameraIcon({ size = 14 }: { size?: number }) {
     </svg>
   );
 }
+
+/** Car — the « Tesla » card and the `/tesla` page (Story 12.1). */
+export function CarIcon({ size = 14 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} {...svgProps}>
+      <path d="M5 17H3v-5l2-5h14l2 5v5h-2" />
+      <path d="M3 12h18" />
+      <circle cx="7.5" cy="17" r="2" />
+      <circle cx="16.5" cy="17" r="2" />
+      <path d="M9.5 17h5" />
+    </svg>
+  );
+}
+
+/** Plug — shown beside the charging state when the car is plugged in. */
+export function PlugIcon({ size = 14 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} {...svgProps}>
+      <path d="M9 2v6" />
+      <path d="M15 2v6" />
+      <path d="M6 8h12v3a6 6 0 0 1-12 0z" />
+      <path d="M12 17v5" />
+    </svg>
+  );
+}

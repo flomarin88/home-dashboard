@@ -12,6 +12,7 @@ import {
   electricityConfig,
   calendarsConfig,
   camerasConfig,
+  teslaConfig,
   auxEntityIds,
   assertCanonicalMapping,
   assertWellFormedAuxIds,
@@ -432,5 +433,64 @@ describe("cameras mapping (Story 4.2)", () => {
 
   it("keeps cameras OUT of ENTITIES (no generic widget picks them up by domain)", () => {
     expect(ENTITIES.some((e) => e.entityId.startsWith("camera."))).toBe(false);
+  });
+});
+
+describe("tesla mapping (Story 12.1)", () => {
+  const ids = (): string[] => {
+    const t = teslaConfig();
+    return Object.values(t).flatMap((v) =>
+      Array.isArray(v)
+        ? v.map((e: { entityId: string }) => e.entityId)
+        : [v as string],
+    );
+  };
+
+  it("maps every read-only role, four doors and four windows", () => {
+    const t = teslaConfig();
+    expect(t.batteryLevel).toBe("sensor.parking_tesla_niveau_de_batterie");
+    expect(t.online).toBe("binary_sensor.parking_tesla_statut");
+    expect(t.doors).toHaveLength(4);
+    expect(t.windows).toHaveLength(4);
+    for (const id of ids()) expect(id).toContain("parking_tesla");
+  });
+
+  it("registers every Tesla id in the aux list (dev-time format gate)", () => {
+    expect(() => assertWellFormedAuxIds()).not.toThrow();
+    for (const id of ids()) expect(auxEntityIds()).toContain(id);
+  });
+
+  it("never maps an irreversible or dangerous gesture (FR-T5)", () => {
+    const forbidden = [
+      "button.parking_tesla_klaxonner",
+      "button.parking_tesla_appel_de_phares",
+      "button.parking_tesla_faire_peter",
+      "button.parking_tesla_homelink",
+      "button.parking_tesla_conduite_sans_cle",
+      "button.parking_tesla_reveiller",
+      "media_player.parking_tesla_lecteur_multimedia",
+      "update.parking_tesla_mise_a_jour",
+      "cover.parking_tesla_vitres",
+      "lock.parking_tesla_verrou_du_cable_de_recharge",
+      "switch.parking_tesla_recharge",
+      "device_tracker.parking_tesla_destination",
+      "sensor.parking_tesla_distance_jusqu_a_l_arrivee",
+      "sensor.parking_tesla_temps_pour_arriver",
+      "binary_sensor.parking_tesla_utilisateur_present",
+      "sensor.parking_tesla_tension_du_chargeur",
+      "sensor.parking_tesla_courant_du_chargeur",
+      "number.parking_tesla_courant_de_recharge",
+    ];
+    for (const id of forbidden) expect(ids()).not.toContain(id);
+  });
+
+  it("keeps the car OUT of ENTITIES, so climate() still returns the upstairs A/C (AD-19c)", () => {
+    expect(ENTITIES.some((e) => e.entityId.includes("parking_tesla"))).toBe(
+      false,
+    );
+    expect(climate()?.entityId).not.toContain("parking_tesla");
+    expect(climate()?.entityId).toBe(
+      ENTITIES.find((e) => e.domain === "climate")?.entityId,
+    );
   });
 });

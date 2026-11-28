@@ -320,3 +320,19 @@ _Source: `npm audit` du 2026-07-26 — 8 des 10 vulnérabilités high restantes.
   Identique = innocuité prouvée, pas supposée.
 - **Réglé au passage (2026-07-26):** `fast-uri` (même chaîne, via `ajv`) corrigé
   par `npm audit fix` non forcé — 11 → 10 vulnérabilités.
+
+## TD-12 — Le squelette de connexion (`ConnectingZones`) mime l'ancien accueil · severity: low
+
+_Source : revue en contexte frais de la story 12.1 (2026-11-28, constat P2-5)._
+
+- **What:** `ConnectingZones` (`src/App.tsx`), affiché pendant chaque (re)connexion, dessine encore la
+  carte « Maison » en grille 2×2 avec Courses, sans la carte Tesla (12.1) ni la carte Extérieur (4.2).
+  À la fin de la connexion, la colonne droite saute vers Tesla (~178 px) · Extérieur (~132 px) ·
+  « Maison » en 3 colonnes : le « pas de saut de mise en page » promis par son commentaire n'est plus
+  tenu. La dérive existait avant 12.1 (Extérieur absent) ; le retrait de Courses l'a aggravée.
+- **Why deferred:** hors des AC de 12.1 et 4.2 (Rule 6) ; l'accueil évolue encore (13.3 donnera la
+  colonne centrale et réduira la colonne droite à 292 px, 13.4 remplacera la lumière par une tuile
+  résumé). Recaler le squelette maintenant, c'est le refaire deux fois.
+- **Payback trigger:** livraison de 13.3 (disposition à 3 colonnes stabilisée), ou un saut visible
+  jugé gênant par Florian lors d'une reconnexion sur l'iPad. Mesurer les hauteurs avec le harnais
+  WebKit et en dériver le squelette, plutôt que de les recopier à la main.

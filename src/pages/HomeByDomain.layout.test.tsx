@@ -38,6 +38,9 @@ const hass = vi.hoisted(() => ({
   roomsOnline: true,
   connection: "connected",
   unseen: "",
+  // Story 12.1: "charging" (end + power, the longest charge line) or
+  // "no_power" (the longest charging state in the hero row).
+  tesla: "charging" as "charging" | "no_power" | "starting",
 }));
 
 vi.mock("@hakit/core", () => {
@@ -49,8 +52,39 @@ vi.mock("@hakit/core", () => {
     attributes,
   });
   const noop = () => Promise.resolve();
+  // The Tesla at its highest / widest (Story 12.1): asleep (the longest
+  // freshness text), a door, a window and the trunk open (« +2 »), 100 %.
+  const tesla = (id: string): string | undefined => {
+    const role = id.replace(/^[a-z_]+\.parking_tesla_/, "");
+    const charging = hass.tesla === "charging";
+    const states: Record<string, string> = {
+      niveau_de_batterie: "100",
+      autonomie_de_batterie: "498.7",
+      en_charge: hass.tesla,
+      temps_avant_la_charge_complete: charging
+        ? "2026-11-29T05:10:00Z"
+        : "unavailable",
+      limite_de_recharge: "100",
+      puissance_du_chargeur: charging ? "11.4" : "0",
+      statut: "off",
+      temperature_interieure: "-12.5",
+      temperature_exterieure: "-18.5",
+      verrou: "locked",
+      coffre: "open",
+      coffre_avant: "closed",
+      portiere_avant_conducteur: "on",
+      vitre_arriere_passager: "on",
+    };
+    if (role in states) return states[role];
+    if (role.startsWith("portiere_") || role.startsWith("vitre_")) return "off";
+    return undefined;
+  };
   return {
     useEntity: (id: string) => {
+      if (id.includes("parking_tesla")) {
+        const v = tesla(id);
+        return v === undefined ? null : entity(v);
+      }
       // Before the room branch: the module batteries are also
       // `sensor.interieur_*` and must stay visible in the maximum content.
       // The camera batteries at 100 %, the widest value (Story 4.2).
@@ -144,6 +178,7 @@ import { HomeByDomain } from "./HomeByDomain";
 import { KioskFrame } from "../test/kiosk-frame";
 import {
   expectInside,
+  paintedBox,
   STAGE_PADDING,
   VIEWPORT_H,
   contentExtent,
@@ -161,6 +196,7 @@ function Home() {
 }
 
 beforeEach(() => {
+  hass.tesla = "charging";
   hass.roomsOnline = true;
   hass.connection = "connected";
   hass.unseen = "";
@@ -247,6 +283,72 @@ function expectOutdoorCardHolds(state: string): string {
   return `[${state}] Extérieur card ${card.getBoundingClientRect().height.toFixed(1)}px high, rows ${spare.bottom.toFixed(1)}px spare below, ${spare.right.toFixed(1)}px right`;
 }
 
+/**
+ * The Tesla card (12.1, AC 9): on top of the right column, its heading and
+ * every row wholly inside it — the RIGHT edge is the real guard (a card of
+ * auto height cannot clip its own bottom; the column overflow catches that).
+ */
+function expectTeslaCardHolds(state: string): string {
+  const card = document
+    .querySelector('[data-testid="tesla-card"]')
+    ?.querySelector("section");
+  expect(card, `[${state}] Tesla card missing`).toBeTruthy();
+  const column = document.querySelectorAll('[data-testid="home-col"]')[1];
+  expect(column.firstElementChild?.querySelector("section")).toBe(card);
+  const body = card!.lastElementChild!;
+  const rows = [card!.firstElementChild!, ...Array.from(body.children)];
+  expect(rows.length, `[${state}] Tesla rows`).toBeGreaterThanOrEqual(5);
+  const spare = expectInside(card!, rows, `[${state}] Tesla`);
+  // The ellipsised spans (km, charge line, cabin line) must not be cut:
+  // `paintedBox` clips them to their own box, so the edge check alone would
+  // pass on « Habitacle -12.5° · e… » (review P2-3). Their natural widths are
+  // the minimum the card needs — the figure 13.3 (292px column) will need.
+  const natural: string[] = [];
+  for (const span of card!.querySelectorAll<HTMLElement>(".truncate")) {
+    if (!span.textContent) continue;
+    expect(
+      span.scrollWidth,
+      `[${state}] Tesla: « ${span.textContent} » is cut (${span.scrollWidth}px in ${span.clientWidth}px)`,
+    ).toBeLessThanOrEqual(span.clientWidth);
+    // The TEXT's width (a Range), not the span's: a `flex-1` span stretches.
+    const range = document.createRange();
+    range.selectNodeContents(span);
+    natural.push(
+      `« ${span.textContent} » ${range.getBoundingClientRect().width.toFixed(0)}px`,
+    );
+  }
+  return `[${state}] Tesla card ${card!.getBoundingClientRect().height.toFixed(1)}px high, ${spare.right.toFixed(1)}px spare on the right; natural widths: ${natural.join(", ")}`;
+}
+
+/**
+ * « Maison » in 3 columns (12.1, D1): each tile (vacuum, light, watering, at
+ * ~199px) keeps everything it paints inside its own BORDER. Not its padding:
+ * `TileHeader` pulls the battery 8px into the corner on purpose (`-mr-2`).
+ */
+function expectMaisonTilesFit(state: string): string {
+  const column = document.querySelectorAll('[data-testid="home-col"]')[1];
+  const cards = column.querySelectorAll("section");
+  const grid = cards[cards.length - 1].lastElementChild!;
+  const tiles = Array.from(grid.children);
+  expect(tiles.length).toBeGreaterThanOrEqual(3);
+  let minRight = Infinity;
+  for (const tile of tiles) {
+    const edge =
+      tile.getBoundingClientRect().right -
+      parseFloat(getComputedStyle(tile).borderRightWidth);
+    for (const el of tile.querySelectorAll("button, span, p, svg")) {
+      const right = paintedBox(el).right;
+      if (!Number.isFinite(right)) continue;
+      expect(
+        right,
+        `[${state}] Maison tile: "${el.textContent?.slice(0, 30)}" paints ${Math.ceil(right - edge)}px past the tile`,
+      ).toBeLessThanOrEqual(edge + 0.5);
+      minRight = Math.min(minRight, edge - right);
+    }
+  }
+  return `[${state}] Maison tiles ${Math.round(tiles[0].getBoundingClientRect().width)}px wide, tightest ${minRight.toFixed(1)}px spare on the right`;
+}
+
 function roomRow(label: string) {
   const name = Array.from(document.querySelectorAll("button span")).find(
     (el) => el.textContent === label,
@@ -312,6 +414,32 @@ function expectRoomRowsFitWidth(
 }
 
 describe("HomeByDomain — fits 1024×748 with the maximum known content (WebKit)", () => {
+  it("Tesla « Démarrage de la charge » fits its row", async () => {
+    hass.tesla = "starting";
+    const { getByText } = render(<Home />);
+    expect(getByText("Démarrage de la charge")).toBeTruthy();
+    await settle();
+    console.info(
+      [
+        ...expectFitsHeight("tesla starting"),
+        expectTeslaCardHolds("tesla starting"),
+      ].join("\n"),
+    );
+  });
+
+  it("Tesla « Branchée · pas de courant », the widest charging state, fits its row", async () => {
+    hass.tesla = "no_power";
+    const { getByText } = render(<Home />);
+    expect(getByText("Branchée · pas de courant")).toBeTruthy();
+    await settle();
+    console.info(
+      [
+        ...expectFitsHeight("tesla no_power"),
+        expectTeslaCardHolds("tesla no_power"),
+      ].join("\n"),
+    );
+  });
+
   it("runs in the kiosk's time zone (the stamps are local HH:MM)", () => {
     expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(
       "Europe/Paris",
@@ -331,6 +459,8 @@ describe("HomeByDomain — fits 1024×748 with the maximum known content (WebKit
     console.info(
       [
         ...expectFitsHeight("live"),
+        expectTeslaCardHolds("live"),
+        expectMaisonTilesFit("live"),
         expectOutdoorCardHolds("live"),
         ...expectRoomRowsFitWidth("live", undefined, false),
       ].join("\n"),
@@ -368,6 +498,8 @@ describe("HomeByDomain — fits 1024×748 with the maximum known content (WebKit
     console.info(
       [
         ...expectFitsHeight("socket lost"),
+        expectTeslaCardHolds("socket lost"),
+        expectMaisonTilesFit("socket lost"),
         expectOutdoorCardHolds("socket lost"),
         ...expectRoomRowsFitWidth("socket lost"),
       ].join("\n"),

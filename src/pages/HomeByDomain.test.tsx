@@ -26,6 +26,9 @@ vi.mock("../widgets/LightTile", () => ({
 vi.mock("../widgets/PlantTile", () => ({
   PlantTile: () => <div>stub:plant</div>,
 }));
+vi.mock("../widgets/TeslaCard", () => ({
+  TeslaCard: () => <div>stub:tesla</div>,
+}));
 vi.mock("../widgets/OutdoorCard", () => ({
   OutdoorCard: () => <div>stub:outdoor</div>,
 }));
@@ -67,23 +70,24 @@ describe("HomeByDomain (Story 13.1 — domain columns)", () => {
     ).toBeTruthy();
   });
 
-  it("puts the « Extérieur » card at the top of the right column, before « Maison » (Story 4.2)", () => {
+  it("stacks Tesla, then « Extérieur », then « Maison » in the right column (Stories 12.1, 4.2)", () => {
     render(<HomeByDomain />);
     const [left, right] = screen.getAllByTestId("home-col");
     expect(within(left).queryByText("stub:outdoor")).toBeNull();
+    expect(within(left).queryByText("stub:tesla")).toBeNull();
     const outdoor = within(right).getByText("stub:outdoor");
-    expect(right.firstElementChild).toBe(outdoor);
+    expect(right.firstElementChild).toBe(within(right).getByText("stub:tesla"));
+    expect(right.children[1]).toBe(outdoor);
     expect(
       outdoor.compareDocumentPosition(within(right).getByRole("heading")) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
 
-  it("puts vacuum, groceries, every mapped light and watering in Maison (D2)", () => {
+  it("puts vacuum, every mapped light and watering in Maison (D2)", () => {
     render(<HomeByDomain />);
     const [, right] = screen.getAllByTestId("home-col");
     expect(within(right).getByText("stub:vacuum")).toBeInTheDocument();
-    expect(within(right).getByText("stub:courses")).toBeInTheDocument();
     expect(within(right).getByText("stub:plant")).toBeInTheDocument();
     expect(lights().length).toBeGreaterThan(0);
     for (const l of lights()) {
@@ -93,10 +97,20 @@ describe("HomeByDomain (Story 13.1 — domain columns)", () => {
     }
   });
 
+  it("no longer shows the groceries tile (Florian, 2026-11-28: room for the Tesla card)", () => {
+    render(<HomeByDomain />);
+    expect(screen.queryByText("stub:courses")).toBeNull();
+  });
+
+  it("lays « Maison » out in 3 columns: vacuum, light and watering on one row (Story 12.1, D1)", () => {
+    render(<HomeByDomain />);
+    const grid = screen.getByText("stub:vacuum").parentElement!;
+    expect(grid.className).toContain("grid-cols-3");
+  });
+
   it("renders no placeholder for the domains still to come", () => {
     const { container } = render(<HomeByDomain />);
-    expect(container.textContent).not.toMatch(
-      /Scènes|Tesla|Extérieur|Volets|bientôt/i,
-    );
+    // (Tesla and Extérieur are no longer « to come »: they are stubbed here.)
+    expect(container.textContent).not.toMatch(/Scènes|Volets|bientôt/i);
   });
 });

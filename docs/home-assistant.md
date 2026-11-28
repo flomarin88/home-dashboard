@@ -710,6 +710,52 @@ En cas d'échec : **dernière réponse connue + tuile atténuée**, jamais de bl
 
 ---
 
+## Tesla — état (Story 12.1)
+
+La **Tesla Model 3** est reflétée par l'intégration **Tesla Fleet** de HA (appareil « Tesla »,
+zone « Parking », clé virtuelle appairée). En 12.1, le kiosque **lit seulement** : une carte en
+tête de la colonne droite de l'accueil et la page `/tesla` (Recharge · Habitacle · État). Les
+commandes arrivent en 12.2 (clim, dégivrage, sièges) et 12.3 (recharge).
+
+### Contrat d'interface (⚠️ le code du dashboard en dépend)
+
+Ids relevés par Florian le 2026-10-03, centralisés dans `teslaConfig()`
+(`src/entities/mapping.ts`), **hors `ENTITIES`** : la clim de la voiture
+(`climate.parking_tesla_climatisation`) détournerait sinon la tuile Climatisation de l'étage.
+
+- **Héros** : `sensor.parking_tesla_niveau_de_batterie`, le **seul** capteur qui fait passer la
+  carte « Hors ligne ». Les autres peuvent être `unavailable` sans conséquence (la fin de charge
+  `sensor.parking_tesla_temps_avant_la_charge_complete` l'est dès que la voiture ne charge pas).
+- **En ligne / endormie** : `binary_sensor.parking_tesla_statut`. `off` → « Endormie · depuis
+  HH:MM », l'heure étant son `last_changed` (≈ dernier relevé de la voiture).
+- Recharge (`en_charge`, `autonomie_de_batterie`, `limite_de_recharge`, `puissance_du_chargeur`,
+  `vitesse_de_charge`, `energie_de_charge_ajoutee` = **dernière session**, `cable_de_charge`),
+  habitacle (`temperature_interieure` / `exterieure`, `climatisation`, `degivrage`, sièges,
+  volant), état (`verrou`, `mode_sentinelle`, 4 portières, 4 vitres, `coffre`, `coffre_avant`,
+  `trappe_de_charge`) et `device_tracker.parking_tesla_emplacement` (**son état seulement** :
+  « À la maison » / « Hors de la maison », jamais les coordonnées).
+
+**Volontairement non mappés (FR-T5, impossibles par construction)** : klaxon, appel de phares,
+« faire péter », HomeLink, conduite sans clé, commande des vitres (`cover.parking_tesla_vitres`),
+verrou du câble, lecteur multimédia, mise à jour, destination et arrivée. Le verrou, les coffres et
+la trappe sont **lus** (pour l'alerte et la page) mais **jamais commandés** : aucun appel de service
+dans 12.1, et le déverrouillage ne sera jamais proposé (12.4 ne fera que verrouiller). Raison :
+écran mural partagé, à portée d'enfants, sans undo possible. Réservés à plus tard : le bouton
+« réveiller » (12.2), l'interrupteur de recharge et l'écriture de la limite (12.3).
+
+### Sommeil (Task 0 de la story 12.1, à observer)
+
+- La **sentinelle** (`switch.parking_tesla_mode_sentinelle`, `on` aujourd'hui) empêche la voiture
+  de dormir.
+- À relever : sentinelle coupée, après 15-30 min sans usage, `binary_sensor.parking_tesla_statut`
+  passe-t-il à `off` ? Les autres capteurs **gardent-ils leur valeur** (la carte affiche alors
+  « Endormie · depuis HH:MM ») ou passent-ils `unavailable` (elle afficherait « Hors ligne »
+  chaque nuit, à corriger) ?
+- Limite connue : l'heure « Endormie · depuis HH:MM » est le `last_changed` du capteur `statut`.
+  Après un redémarrage de HA (ou un passage `unavailable` → `off`), elle devient l'heure du
+  redémarrage, pas celle de l'endormissement ; et elle ne dit pas le jour (un sommeil qui traverse
+  minuit lit « depuis 22:42 »).
+
 ## Caméras — Extérieur et direct (Story 4.2)
 
 Deux caméras **Reolink sur batterie**, « Entrée » et « Jardin », reliées à un **Home Hub Mini**

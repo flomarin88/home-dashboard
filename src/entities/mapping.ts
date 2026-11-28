@@ -631,6 +631,135 @@ export function camerasConfig(): CamerasConfig {
   return CAMERAS;
 }
 
+/**
+ * Tesla Model 3 (Story 12.1, FR-T1/T2, AD-19) — read-only, from the HA « Tesla
+ * Fleet » integration. Ids relevés by Florian on 2026-10-03 (device « Tesla »,
+ * zone « Parking »).
+ *
+ * Kept OUT of `ENTITIES` on purpose (AD-19c): `climate()` returns the FIRST
+ * `climate` of the mapping and `roomSensors()` filters sensors by room — the
+ * car's `climate.parking_tesla_climatisation` would silently hijack the
+ * upstairs A/C tile. Only the home « Tesla » card and `/tesla` read these.
+ *
+ * Deliberately NOT mapped (FR-T5 — impossible by construction, a shared wall
+ * screen within children's reach, no undo): horn, flash lights, « faire
+ * péter », HomeLink, keyless driving, the windows / trunks / charge-port
+ * COMMANDS, unlocking, the media player, the software update, the destination
+ * and arrival sensors. Reserved for later stories, not mapped here: the wake
+ * button (12.2), the charge switch and the WRITE of the limit / current
+ * (12.3). The location tracker carries lat/long attributes: only its state
+ * (`home` / zone) is ever read.
+ */
+export interface TeslaConfig {
+  /** HERO: battery level (%). The only entity that decides « Hors ligne ». */
+  readonly batteryLevel: string;
+  /** Range (km, raw float — round it). */
+  readonly range: string;
+  /** Charging state enum (`charging`, `disconnected`, …). */
+  readonly chargingState: string;
+  /** Charge end time (timestamp) — `unavailable` when not charging. */
+  readonly chargeEndsAt: string;
+  /** Charge limit (%) — displayed only in 12.1. */
+  readonly chargeLimit: string;
+  readonly chargerPower: string;
+  readonly chargeRate: string;
+  /** Energy added during the LAST charging session (kWh). */
+  readonly energyAdded: string;
+  readonly cable: string;
+  /** `binary_sensor` on = online, off = asleep (AD-19a). */
+  readonly online: string;
+  readonly insideTemp: string;
+  readonly outsideTemp: string;
+  readonly climate: string;
+  readonly defrost: string;
+  readonly seatLeft: string;
+  readonly seatRight: string;
+  readonly steeringWheel: string;
+  readonly lock: string;
+  readonly sentry: string;
+  readonly doors: readonly LabelledEntity[];
+  readonly windows: readonly LabelledEntity[];
+  readonly trunk: string;
+  readonly frunk: string;
+  readonly chargePort: string;
+  /** `device_tracker` — its STATE only (`home` / zone), never lat/long. */
+  readonly location: string;
+}
+
+const TESLA: TeslaConfig = {
+  batteryLevel: "sensor.parking_tesla_niveau_de_batterie",
+  range: "sensor.parking_tesla_autonomie_de_batterie",
+  chargingState: "sensor.parking_tesla_en_charge",
+  chargeEndsAt: "sensor.parking_tesla_temps_avant_la_charge_complete",
+  chargeLimit: "number.parking_tesla_limite_de_recharge",
+  chargerPower: "sensor.parking_tesla_puissance_du_chargeur",
+  chargeRate: "sensor.parking_tesla_vitesse_de_charge",
+  energyAdded: "sensor.parking_tesla_energie_de_charge_ajoutee",
+  cable: "binary_sensor.parking_tesla_cable_de_charge",
+  online: "binary_sensor.parking_tesla_statut",
+  insideTemp: "sensor.parking_tesla_temperature_interieure",
+  outsideTemp: "sensor.parking_tesla_temperature_exterieure",
+  climate: "climate.parking_tesla_climatisation",
+  defrost: "switch.parking_tesla_degivrage",
+  seatLeft: "select.parking_tesla_chauffage_du_siege_avant_gauche",
+  seatRight: "select.parking_tesla_siege_chauffant_avant_droit",
+  steeringWheel: "select.parking_tesla_volant_chauffant",
+  lock: "lock.parking_tesla_verrou",
+  sentry: "switch.parking_tesla_mode_sentinelle",
+  doors: [
+    {
+      label: "Avant gauche",
+      entityId: "binary_sensor.parking_tesla_portiere_avant_conducteur",
+    },
+    {
+      label: "Avant droite",
+      entityId: "binary_sensor.parking_tesla_portiere_avant_passager",
+    },
+    {
+      label: "Arrière gauche",
+      entityId: "binary_sensor.parking_tesla_portiere_arriere_conducteur",
+    },
+    {
+      label: "Arrière droite",
+      entityId: "binary_sensor.parking_tesla_portiere_arriere_passager",
+    },
+  ],
+  windows: [
+    {
+      label: "Avant gauche",
+      entityId: "binary_sensor.parking_tesla_vitre_avant_conducteur",
+    },
+    {
+      label: "Avant droite",
+      entityId: "binary_sensor.parking_tesla_vitre_avant_passager",
+    },
+    {
+      label: "Arrière gauche",
+      entityId: "binary_sensor.parking_tesla_vitre_arriere_conducteur",
+    },
+    {
+      label: "Arrière droite",
+      entityId: "binary_sensor.parking_tesla_vitre_arriere_passager",
+    },
+  ],
+  trunk: "cover.parking_tesla_coffre",
+  frunk: "cover.parking_tesla_coffre_avant",
+  chargePort: "cover.parking_tesla_trappe_de_charge",
+  location: "device_tracker.parking_tesla_emplacement",
+};
+
+/** The Tesla (Story 12.1). Always defined: the card hides nothing by itself. */
+export function teslaConfig(): TeslaConfig {
+  return TESLA;
+}
+
+/** Every Tesla entity id, flattened (for the aux gate and tests). */
+function teslaEntityIds(t: TeslaConfig): string[] {
+  return Object.values(t).flatMap((v: string | readonly LabelledEntity[]) =>
+    typeof v === "string" ? [v] : v.map((e) => e.entityId),
+  );
+}
+
 /** The single sensor entity for a (room, measure), or undefined if unmapped. */
 export function sensor(
   room: RoomId,
@@ -720,6 +849,7 @@ const AUX_ENTITY_IDS: readonly string[] = [
   ELECTRICITY.pricePleinesEntityId,
   ELECTRICITY.nextSwitchEntityId,
   ...CALENDARS.map((c) => c.entityId),
+  ...teslaEntityIds(TESLA),
   ...CAMERAS.cameras.flatMap((c) => [
     c.cameraEntityId,
     c.batteryEntityId,
