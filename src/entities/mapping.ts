@@ -388,10 +388,17 @@ export function binsConfig(): BinsConfig {
 export interface TurtlesConfig {
   /** HA `counter` helper (min 0, max 2). state ∈ "0" | "1" | "2". */
   readonly counterEntityId: string;
+  /**
+   * HA `input_boolean`, `on` while the turtles hibernate (winter): the tile
+   * turns ice-blue, shows « zzz » and cannot be tapped. Toggled by hand in HA
+   * (dates vary with the weather). Missing helper = not hibernating.
+   */
+  readonly hibernationEntityId: string;
 }
 
 const TURTLES: TurtlesConfig = {
   counterEntityId: "counter.tortues_repas",
+  hibernationEntityId: "input_boolean.tortues_hibernation",
 };
 
 /** The turtles config (Story 6.3). */
@@ -701,6 +708,7 @@ export function assertNoPlaceholders(
  */
 const AUX_ENTITY_IDS: readonly string[] = [
   TURTLES.counterEntityId,
+  TURTLES.hibernationEntityId,
   PLANTS.counterEntityId,
   BINS.stateEntityId,
   BINS.sortie.jaune,

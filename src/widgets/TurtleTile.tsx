@@ -4,7 +4,7 @@ import type { EntityName } from "@hakit/core";
 import { turtlesConfig } from "../entities";
 import { useEntityValue } from "../hakit/useEntityValue";
 import { offerUndo } from "../state/undo";
-import { turtleView, type TurtleFill } from "./turtle-state";
+import { turtleView, isHibernating, type TurtleFill } from "./turtle-state";
 
 /**
  * TurtleTile (Story 6.3) — the turtle-feeding reminder, a permanent tile in the
@@ -16,6 +16,11 @@ import { turtleView, type TurtleFill } from "./turtle-state";
  * and echoes the new count. No local optimistic state. The tile fills from the
  * bottom (empty → half → full); at 2/2 it stays visible but disabled until the
  * midnight reset. Offline → dimmed + inert (AD-6), never hidden (unlike BinTile).
+ *
+ * Hibernation (winter, `input_boolean.tortues_hibernation` on in HA): the tile
+ * stays in the bar but is disabled, ice-blue (`t-cool`), with a « zzz » beside
+ * the turtle — the « zzz » and the spoken label carry the state, the colour
+ * only reinforces it (UX-DR14). No feeding fill while they sleep.
  */
 const FILL_HEIGHT: Record<TurtleFill, string> = {
   empty: "h-0",
@@ -29,7 +34,10 @@ export function TurtleTile() {
   const svc = useService("counter");
 
   const view = turtleView(value);
-  const interactive = !isStale && !view.done;
+  const hibernating = isHibernating(
+    useEntityValue(cfg.hibernationEntityId as EntityName).value,
+  );
+  const interactive = !isStale && !view.done && !hibernating;
 
   // In-flight guard: the counter is NOT idempotent (unlike BinTile's timestamp),
   // so a double-tap during the HA round-trip would over-count (0→2 from one tap).
@@ -70,7 +78,9 @@ export function TurtleTile() {
       });
   };
 
-  const label = `Tortues : ${view.count} repas sur 2${interactive ? " — nourrir" : ""}`;
+  const label = hibernating
+    ? "Tortues : en hibernation"
+    : `Tortues : ${view.count} repas sur 2${interactive ? " — nourrir" : ""}`;
 
   return (
     <button
@@ -78,17 +88,37 @@ export function TurtleTile() {
       onClick={feed}
       disabled={!interactive}
       aria-label={label}
-      className={`relative inline-flex min-h-[56px] items-center justify-center overflow-hidden rounded-lg border border-card-border bg-card-fill px-4 backdrop-blur-glass ${
-        isStale ? "opacity-60" : ""
-      }`}
+      className={`relative inline-flex min-h-[56px] items-center justify-center overflow-hidden rounded-lg border px-4 backdrop-blur-glass ${
+        hibernating
+          ? "border-t-cool/50 bg-t-cool/15"
+          : "border-card-border bg-card-fill"
+      } ${isStale ? "opacity-60" : ""}`}
     >
-      {/* Tile-background fill, rises bottom-up with the feeding count. The height
-          (empty/half/full) is the non-colour cue (UX-DR14); colour is secondary. */}
-      <span
-        aria-hidden
-        className={`pointer-events-none absolute inset-x-0 bottom-0 ${FILL_HEIGHT[view.fill]} bg-security-ok/25 transition-[height] duration-300`}
-      />
-      <TurtleIcon className="relative text-text" />
+      {hibernating ? (
+        <>
+          <TurtleIcon className="relative text-t-cool" />
+          {/* Absolutely placed so the chip keeps its width in the top bar. */}
+          <span
+            aria-hidden
+            data-testid="turtle-zzz"
+            className="absolute top-1 right-1.5 text-caption leading-none font-bold text-t-cool"
+          >
+            zzz
+          </span>
+        </>
+      ) : (
+        <>
+          {/* Tile-background fill, rises bottom-up with the feeding count. The
+              height (empty/half/full) is the non-colour cue (UX-DR14); colour
+              is secondary. */}
+          <span
+            aria-hidden
+            data-testid="turtle-fill"
+            className={`pointer-events-none absolute inset-x-0 bottom-0 ${FILL_HEIGHT[view.fill]} bg-security-ok/25 transition-[height] duration-300`}
+          />
+          <TurtleIcon className="relative text-text" />
+        </>
+      )}
     </button>
   );
 }

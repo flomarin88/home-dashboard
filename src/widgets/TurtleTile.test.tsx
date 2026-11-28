@@ -5,17 +5,30 @@ import { useUndoStore } from "../state/undo";
 
 const hass = vi.hoisted(() => ({
   state: "0" as string,
+  // input_boolean.tortues_hibernation; undefined = helper not created in HA.
+  hibernation: undefined as string | undefined,
   connectionStatus: "connected" as string,
   increment: vi.fn(),
   decrement: vi.fn(),
 }));
 
 vi.mock("@hakit/core", () => ({
-  useEntity: () => ({
-    state: hass.state,
-    last_changed: "2026-07-17T08:00:00Z",
-    attributes: {},
-  }),
+  useEntity: (id: string) => {
+    if (id.startsWith("input_boolean.")) {
+      return hass.hibernation === undefined
+        ? null
+        : {
+            state: hass.hibernation,
+            last_changed: "2026-11-01T08:00:00Z",
+            attributes: {},
+          };
+    }
+    return {
+      state: hass.state,
+      last_changed: "2026-07-17T08:00:00Z",
+      attributes: {},
+    };
+  },
   useHass: (selector: (s: { connectionStatus: string }) => unknown) =>
     selector({ connectionStatus: hass.connectionStatus }),
   useService: () => ({ increment: hass.increment, decrement: hass.decrement }),
@@ -24,6 +37,7 @@ vi.mock("@hakit/core", () => ({
 describe("TurtleTile (Story 6.3 — top-bar feeding counter)", () => {
   beforeEach(() => {
     hass.state = "0";
+    hass.hibernation = undefined;
     hass.connectionStatus = "connected";
     hass.increment.mockClear();
     hass.decrement.mockClear();
@@ -105,5 +119,48 @@ describe("TurtleTile (Story 6.3 — top-bar feeding counter)", () => {
     expect(btn).toBeDisabled();
     fireEvent.click(btn);
     expect(hass.increment).not.toHaveBeenCalled();
+  });
+
+  it("hibernation on → disabled, ice-blue, « zzz », no feeding possible", () => {
+    hass.hibernation = "on";
+    render(<TurtleTile />);
+    const btn = screen.getByRole("button", {
+      name: "Tortues : en hibernation",
+    });
+    expect(btn).toBeDisabled();
+    expect(btn.className).toContain("border-t-cool");
+    expect(btn.className).not.toContain("opacity-60");
+    expect(screen.getByTestId("turtle-zzz")).toBeTruthy();
+    // No feeding fill while they sleep.
+    expect(btn.querySelector('[data-testid="turtle-fill"]')).toBeNull();
+    fireEvent.click(btn);
+    expect(hass.increment).not.toHaveBeenCalled();
+  });
+
+  it("hibernation off → the feeding tile as usual", () => {
+    hass.hibernation = "off";
+    render(<TurtleTile />);
+    const btn = screen.getByRole("button", { name: /0 repas sur 2.*nourrir/i });
+    expect(screen.queryByTestId("turtle-zzz")).toBeNull();
+    fireEvent.click(btn);
+    expect(hass.increment).toHaveBeenCalled();
+  });
+
+  it("helper not created in HA → the feeding tile as usual, never dimmed for it", () => {
+    render(<TurtleTile />);
+    const btn = screen.getByRole("button", { name: /nourrir/i });
+    expect(btn.className).not.toContain("opacity-60");
+    expect(screen.queryByTestId("turtle-zzz")).toBeNull();
+  });
+
+  it("socket lost while hibernating → still reads hibernation, dimmed (AD-6)", () => {
+    hass.hibernation = "on";
+    hass.connectionStatus = "disconnected";
+    render(<TurtleTile />);
+    const btn = screen.getByRole("button", {
+      name: "Tortues : en hibernation",
+    });
+    expect(btn.className).toContain("opacity-60");
+    expect(btn).toBeDisabled();
   });
 });

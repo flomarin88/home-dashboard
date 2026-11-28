@@ -14,6 +14,16 @@ export interface TurtleView {
   readonly done: boolean;
 }
 
+/**
+ * Hibernation (winter): HA `input_boolean.tortues_hibernation`, toggled by
+ * Florian in autumn and spring (AD-4: HA is the source of truth). Only `on`
+ * means hibernation: a helper not yet created, `unavailable` or `unknown`
+ * leaves the feeding tile working as usual.
+ */
+export function isHibernating(state: string | null | undefined): boolean {
+  return state === "on";
+}
+
 export function turtleView(state: string | null | undefined): TurtleView {
   const n = Number(state);
   // Non-numeric / unavailable / null → 0 (the tile also dims via isStale).

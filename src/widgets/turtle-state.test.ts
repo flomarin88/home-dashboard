@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { turtleView } from "./turtle-state";
+import { turtleView, isHibernating } from "./turtle-state";
 
 describe("turtleView", () => {
   it("maps each feeding count to a fill level", () => {
@@ -20,5 +20,18 @@ describe("turtleView", () => {
     expect(turtleView(null)).toEqual(empty);
     expect(turtleView(undefined)).toEqual(empty);
     expect(turtleView("")).toEqual(empty);
+  });
+});
+
+describe("isHibernating", () => {
+  it("only an `on` helper means hibernation", () => {
+    expect(isHibernating("on")).toBe(true);
+    expect(isHibernating("off")).toBe(false);
+  });
+
+  it("a missing / unavailable helper is NOT hibernation (the tile keeps working)", () => {
+    for (const s of [null, undefined, "unavailable", "unknown", ""]) {
+      expect(isHibernating(s)).toBe(false);
+    }
   });
 });

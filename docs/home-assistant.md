@@ -215,6 +215,36 @@ le front ne fait que refléter. Si tu changes l'`entity_id`, mets à jour le map
 - **Tester** : Outils de dév → Actions → `counter.increment` sur `counter.tortues_repas` →
   l'état passe `0 → 1 → 2` (la tuile se remplit) ; `counter.reset` → retour à `0`.
 
+### 4. Hibernation (l'hiver)
+
+Quand les tortues hibernent, on ne les nourrit plus : la tuile passe en **bleu glace**, affiche
+**« zzz »**, et ne réagit plus au toucher (VoiceOver : « Tortues : en hibernation »). C'est un
+interrupteur HA, basculé **à la main** à l'automne et au printemps (les dates suivent la météo,
+pas le calendrier) : aucun redéploiement de l'app.
+
+**Paramètres → Appareils et services → Helpers → Créer un helper → Interrupteur** :
+
+- **Tortues hibernation** → `input_boolean.tortues_hibernation`, icône `mdi:sleep`.
+
+Équivalent YAML :
+
+```yaml
+input_boolean:
+  tortues_hibernation:
+    name: Tortues hibernation
+    icon: mdi:sleep
+```
+
+| état de `input_boolean.tortues_hibernation` | tuile                                          |
+| ------------------------------------------- | ---------------------------------------------- |
+| `on`                                        | bleu glace, « zzz », **désactivée**            |
+| `off`                                       | tuile de nourrissage normale (§ contrat)       |
+| absent / `unavailable` / `unknown`          | tuile de nourrissage normale (jamais atténuée) |
+
+Optionnel, côté HA : ajouter la condition `input_boolean.tortues_hibernation` = `off` au rituel
+vocal (`script.rituel_fait`, branche tortues) pour qu'un « tortues nourries » dit en hiver ne
+fasse rien. Le kiosque, lui, bloque déjà le toucher.
+
 ---
 
 ## Arrosage — plantes 1×/jour (Story 7.1)
