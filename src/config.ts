@@ -1,24 +1,9 @@
 /**
  * App display config (single source for tunable UI values).
  *
- * "Hot" temperature reference (red line on the /meteo temperature chart).
- * One global value for all rooms — change it here.
+ * (The 26° / 20° temperature reference lines and their constants were
+ * removed in Story 13.6, D4: neither chart draws them any more.)
  */
-export const TEMPERATURE_THRESHOLD_C = 26;
-
-/** "Cold" temperature reference (blue line on the /meteo chart). */
-export const TEMPERATURE_COLD_C = 20;
-
-/**
- * Reference lines drawn on the /meteo (outdoor) TEMPERATURE history chart: 26°
- * hot (red) and 20° cold (blue). Only shown when within the visible range
- * (`ifOverflow="hidden"`). The room detail chart no longer uses them: it draws
- * the room's own reference (`roomReferenceLines`, Story 13.2).
- */
-export const TEMP_REFERENCE_LINES: readonly { y: number; color: string }[] = [
-  { y: TEMPERATURE_THRESHOLD_C, color: "var(--color-security-alert)" },
-  { y: TEMPERATURE_COLD_C, color: "var(--color-accent-shutters)" },
-];
 
 /** CO₂ air-quality thresholds (ppm): warn ≥ 1000, alert ≥ 2000. */
 export const CO2_WARN_PPM = 1000;

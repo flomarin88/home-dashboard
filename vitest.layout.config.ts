@@ -26,6 +26,10 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   // Same as vitest.config.ts so `__APP_COMMIT__` is defined.
   define: { __APP_COMMIT__: JSON.stringify("test") },
+  // Pre-bundle the lazily imported chart library: discovered mid-run, Vite
+  // re-optimises and reloads the test, loading a second React copy
+  // ("dispatcher.useContext" null) on every fresh CI runner (13.6).
+  optimizeDeps: { include: ["recharts"] },
   test: {
     globals: false,
     include: ["src/**/*.layout.test.tsx"],

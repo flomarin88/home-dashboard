@@ -68,6 +68,7 @@ vi.mock("recharts", () => ({
   CartesianGrid: () => null,
   Tooltip: () => null,
   ReferenceLine: () => null,
+  ReferenceDot: () => null,
 }));
 
 const ENTRY: EntityEntry = {

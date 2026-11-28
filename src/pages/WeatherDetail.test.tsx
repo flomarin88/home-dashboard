@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
 
 const state = vi.hoisted(() => ({
@@ -117,7 +117,26 @@ vi.mock("recharts", () => ({
   YAxis: () => null,
   CartesianGrid: () => null,
   Tooltip: () => null,
-  ReferenceLine: () => null,
+  // Rendered as a marker so D4 (no reference line on /meteo) is asserted.
+  ReferenceLine: ({ y }: { y: number }) => (
+    <div data-testid="ref-line" data-y={y} />
+  ),
+  // Rendered with its label so the min / max WORDS can be asserted (13.6).
+  ReferenceDot: ({
+    x,
+    y,
+    fill,
+    label,
+  }: {
+    x: number;
+    y: number;
+    fill: string;
+    label: { value: string };
+  }) => (
+    <span data-testid="extreme-dot" data-x={x} data-y={y} data-fill={fill}>
+      {label.value}
+    </span>
+  ),
 }));
 
 import { WeatherDetailContent } from "./WeatherDetail";
@@ -215,5 +234,77 @@ describe("WeatherDetail (Story 6.2)", () => {
     renderPage();
     expect(screen.getByText(/—\s*%/)).toHaveClass("text-stale-text");
     expect(screen.getByText(/13\.2\s*°C/)).toHaveClass("text-text");
+  });
+
+  describe("v3 grammar (Story 13.6)", () => {
+    it("shares the v3 header: title, source and module battery", () => {
+      renderPage();
+      expect(
+        screen.getByRole("heading", { name: "Météo extérieure" }),
+      ).toBeInTheDocument();
+      expect(screen.getByText(/Module extérieur Netatmo/)).toBeInTheDocument();
+      expect(screen.getByLabelText("Batterie 75 %")).toBeInTheDocument();
+    });
+
+    it("marks min and max on the 24 h curve, with the words, and draws no reference line (D4)", async () => {
+      renderPage();
+      await screen.findByRole("img", { name: /Historique de la température/i });
+      const dots = screen.getAllByTestId("extreme-dot");
+      // History 12 → 13 → 13.2: the lowest and highest points, worded.
+      expect(dots.map((d) => d.textContent)).toEqual([
+        "min 12.0°",
+        "max 13.2°",
+      ]);
+      expect(screen.queryByTestId("ref-line")).toBeNull();
+    });
+
+    it("writes each day's min and max beside a bar on the week's scale", () => {
+      renderPage();
+      const daily = screen.getByTestId("daily-forecast");
+      const rows = within(daily).getAllByRole("listitem");
+      expect(rows).toHaveLength(2);
+      expect(within(rows[0]).getByText("14°")).toBeInTheDocument();
+      expect(within(rows[0]).getByText("24°")).toBeInTheDocument();
+      expect(within(rows[1]).getByText("13°")).toBeInTheDocument();
+      expect(within(rows[1]).getByText("22°")).toBeInTheDocument();
+      // Week scale 13..24: day 1 = 14→24, day 2 = 13→22.
+      const bars = within(daily).getAllByTestId("range-bar");
+      expect(bars).toHaveLength(2);
+      expect(bars[0].style.left).toBe("9.1%");
+      expect(bars[0].style.width).toBe("90.9%");
+      expect(bars[1].style.left).toBe("0%");
+      expect(bars[1].style.width).toBe("81.8%");
+    });
+
+    it("a day without a readable pair gets no bar, and says what it has", () => {
+      state.partialForecast = true;
+      renderPage();
+      const daily = screen.getByTestId("daily-forecast");
+      expect(within(daily).queryByTestId("range-bar")).toBeNull();
+      expect(within(daily).getByText("12°")).toBeInTheDocument();
+      expect(within(daily).getByText("—")).toBeInTheDocument();
+    });
+
+    it("names today « Auj. »", () => {
+      const saved = DAILY[0].datetime;
+      const noon = new Date();
+      noon.setHours(12, 0, 0, 0);
+      DAILY[0].datetime = noon.toISOString();
+      try {
+        renderPage();
+        expect(screen.getByText("Auj.")).toBeInTheDocument();
+      } finally {
+        DAILY[0].datetime = saved;
+      }
+    });
+
+    it("puts the 7 days ABOVE the hourly forecast (D3)", () => {
+      renderPage();
+      const days = screen.getByText("Prévisions 7 jours");
+      const hours = screen.getByText("Prévisions horaires");
+      expect(
+        days.compareDocumentPosition(hours) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
   });
 });

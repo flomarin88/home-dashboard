@@ -63,6 +63,7 @@ vi.mock("recharts", () => ({
   CartesianGrid: () => null,
   Tooltip: () => null,
   ReferenceLine: () => null,
+  ReferenceDot: () => null,
 }));
 
 import { ElectricityDetailContent } from "./ElectricityDetail";

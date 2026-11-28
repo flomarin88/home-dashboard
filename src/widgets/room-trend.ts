@@ -145,8 +145,9 @@ export function trendOf(
  * The room detail temperature chart's reference line (Story 13.2, D2): the
  * SAME reference as the home row — the A/C setpoint upstairs (climate cyan,
  * as the mock's "consigne 22°"), the Salon's fixed target (muted). No line
- * without a reference. Replaces the global 26° / 20° lines on that chart only;
- * `/meteo` keeps `TEMP_REFERENCE_LINES`.
+ * without a reference. Replaced the global 26° / 20° lines on that chart; the
+ * outdoor `/meteo` curve has none since Story 13.6 (D4), so those lines and
+ * their constants are gone.
  */
 export function roomReferenceLines(
   reference: RoomReference,

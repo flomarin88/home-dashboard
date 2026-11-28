@@ -84,6 +84,7 @@
   --text-clock: 34px;
   --text-numeric-xl: 36px;
   --text-numeric-lg: 24px;
+  --text-page-title: 20px; /* detail-page header title (Story 13.6) */
   --text-title: 16px;
   --text-label: 14px;
   --text-section-heading: 12px;

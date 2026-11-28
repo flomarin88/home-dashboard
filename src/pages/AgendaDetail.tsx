@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { calendarsConfig } from "../entities";
 import { useCalendarEvents } from "../hakit/useCalendarEvents";
 import { formatSince } from "../hakit/stale";
@@ -14,6 +13,8 @@ import {
   type RangeUnit,
 } from "../agenda/select";
 import { groupByDay, capEvents, type DayBucket } from "../agenda/group";
+import { PageHeader } from "../ui/PageHeader";
+import { CalendarIcon } from "../widgets/AgendaIcons";
 
 /** The three ranges the page can ask for. Local to the page, never persisted. */
 type AgendaView = "jour" | "semaine" | "mois";
@@ -32,6 +33,15 @@ const UNIT: Record<AgendaView, RangeUnit> = {
 
 /** How many event chips a month cell shows before collapsing into "+N". */
 const MONTH_CHIP_CAP = 2;
+
+/**
+ * How many event cards a week row shows before "+N" (Story 13.6). Three cards
+ * fit a row with their calendar name, time and a readable title (measured in
+ * AgendaDetail.layout.test); a fourth would be squeezed or clipped out of
+ * sight — and an appointment silently missing from the week is worse than a
+ * counted "+1".
+ */
+const WEEK_CHIP_CAP = 3;
 
 const DAY_FMT = new Intl.DateTimeFormat("fr-FR", { weekday: "long" });
 const DATE_FMT = new Intl.DateTimeFormat("fr-FR", {
@@ -65,6 +75,12 @@ function isSameLocalDay(a: Date, b: Date): boolean {
  * identity wherever it fits (UX-DR26 requires it anyway), and the month cells,
  * where it does not fit, simply do not show it. Today is marked by a WORD plus a
  * plain bright border — never by a domain accent (UX-DR14).
+ *
+ * v3 grammar since Story 13.6: the shared `PageHeader` carries the view
+ * controls (they fit its row — measured in AgendaDetail.layout.test, AC 6),
+ * and every event of the day and week views is an `EventCard` naming its
+ * calendar above its time and title; an all-day event reads "Journée" on a
+ * lighter fill, never the fill alone. The month view keeps no name (D2).
  *
  * Navigable since Florian asked for it (2026-07-29): `‹` `›` step by one day,
  * one week or one month depending on the view, and the period on screen is
@@ -100,74 +116,83 @@ export function AgendaDetail() {
 
   return (
     <div className="flex h-full flex-col gap-3 overflow-hidden">
-      <Breadcrumb />
-
-      {/* One 52px row for the toggle — and, from Story 10.3, the calendar
-          filters beside it. Two rows would cost the month view its breathing
-          room (UX-DR29). */}
-      <div className="flex h-[52px] flex-none items-center gap-3">
-        <div
-          role="tablist"
-          aria-label="Plage affichée"
-          className="flex gap-1 rounded-md border border-tile-border bg-black/20 p-1"
-        >
-          {VIEWS.map((v) => (
-            <button
-              key={v.id}
-              type="button"
-              role="tab"
-              aria-selected={view === v.id}
-              onClick={() => setView(v.id)}
-              className={`flex h-[44px] min-w-[96px] items-center justify-center rounded-[10px] text-label font-semibold ${
-                view === v.id
-                  ? "border border-card-border bg-white/10 text-text"
-                  : "text-text-muted"
-              }`}
+      {/* ONE 52px row: back, title, then the toggle, the arrows, the period
+          and « Aujourd'hui » — and, from Story 10.3, the calendar filters on
+          the same row (UX-DR29). Two rows would cost the views their room. */}
+      <PageHeader
+        title="Agenda"
+        icon={<CalendarIcon size={20} />}
+        right={
+          <div className="flex flex-none items-center gap-3">
+            <div
+              role="tablist"
+              aria-label="Plage affichée"
+              className="flex gap-1 rounded-md border border-tile-border bg-black/20 p-1"
             >
-              {v.label}
-            </button>
-          ))}
-        </div>
-        <div className="flex items-center gap-1">
-          <NavButton
-            label="Période précédente"
-            onClick={() => setAnchor((a) => shiftAnchor(a, unit, -1))}
-          >
-            ‹
-          </NavButton>
-          <span className="min-w-[190px] text-center text-label font-semibold capitalize text-text">
-            {rangeLabel(anchor, unit)}
-          </span>
-          <NavButton
-            label="Période suivante"
-            onClick={() => setAnchor((a) => shiftAnchor(a, unit, 1))}
-          >
-            ›
-          </NavButton>
-          {/* Retour au présent. Sans lui, revenir depuis mars demande de
-              recompter ses clics ou de quitter la page — et sur un écran mural
-              la seconde option n'est pas évidente.
+              {VIEWS.map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={view === v.id}
+                  onClick={() => setView(v.id)}
+                  className={`flex h-[44px] min-w-[84px] items-center justify-center rounded-[10px] px-3 text-label font-semibold ${
+                    view === v.id
+                      ? "border border-card-border bg-white/10 text-text"
+                      : "text-text-muted"
+                  }`}
+                >
+                  {v.label}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-1">
+              <NavButton
+                label="Période précédente"
+                onClick={() => setAnchor((a) => shiftAnchor(a, unit, -1))}
+              >
+                ‹
+              </NavButton>
+              <span className="min-w-[170px] text-center text-label font-semibold capitalize text-text">
+                {rangeLabel(anchor, unit)}
+              </span>
+              <NavButton
+                label="Période suivante"
+                onClick={() => setAnchor((a) => shiftAnchor(a, unit, 1))}
+              >
+                ›
+              </NavButton>
+              {/* Retour au présent. Sans lui, revenir depuis mars demande de
+                  recompter ses clics ou de quitter la page — et sur un écran
+                  mural la seconde option n'est pas évidente.
 
-              Jamais `disabled` quand on y est déjà : un contrôle désactivé est
-              une cible morte que les lecteurs d'écran sautent (précédent
-              consigné en revue de 6.1). Le clic est simplement idempotent —
-              même ancrage, même plage, aucune requête. */}
-          <button
-            type="button"
-            onClick={() => setAnchor(new Date())}
-            className="ml-1 flex h-[44px] items-center rounded-md border border-tile-border bg-tile-fill px-3 text-label font-semibold text-text-muted"
-          >
-            Aujourd'hui
-          </button>
-        </div>
+                  Jamais `disabled` quand on y est déjà : un contrôle désactivé
+                  est une cible morte que les lecteurs d'écran sautent
+                  (précédent consigné en revue de 6.1). Le clic est simplement
+                  idempotent — même ancrage, même plage, aucune requête. */}
+              <button
+                type="button"
+                onClick={() => setAnchor(new Date())}
+                className="ml-1 flex h-[44px] items-center rounded-md border border-tile-border bg-tile-fill px-3 text-label font-semibold text-text-muted"
+              >
+                Aujourd'hui
+              </button>
+            </div>
+          </div>
+        }
+      />
 
-        <span className="flex-1" />
-        {isStale ? (
+      {/* The offline stamp gets its own line under the header, only while
+          stale: inside the header row it would push the controls past the
+          stage edge — it needs ~122px, the row has ~117px of slack (WebKit,
+          AgendaDetail.layout.test, 2026-11-28). */}
+      {isStale ? (
+        <div className="flex flex-none justify-end">
           <span className="inline-flex items-center gap-1 rounded-full bg-stale/25 px-2 py-0.5 text-caption text-stale-text">
             Hors ligne{since ? ` · ${formatSince(since)}` : ""}
           </span>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
 
       <div
         className={`flex min-h-0 flex-1 flex-col overflow-hidden ${
@@ -261,6 +286,44 @@ function whenLabel(e: AgendaEvent): string {
 }
 
 /**
+ * One event as the v3 mock draws it (`.ev`, Story 13.6): the calendar's NAME
+ * in small capitals above, then the time — or "Journée" — and the title. An
+ * all-day event sits on a lighter fill AND says "Journée": the fill is never
+ * the only cue (UX-DR14). No colour per calendar (UX-DR26).
+ * `size="day"` is the roomy day-view card, `size="chip"` the week-row card.
+ */
+function EventCard({
+  event: e,
+  size,
+}: {
+  event: AgendaEvent;
+  size: "day" | "chip";
+}) {
+  const fill = e.allDay ? "bg-white/[0.11]" : "bg-white/[0.07]";
+  const box =
+    size === "day"
+      ? "w-full px-4 py-1.5"
+      : "min-w-0 max-w-[240px] flex-[0_1_auto] px-2.5 py-1";
+  const line = size === "day" ? "text-label" : "text-meta";
+  return (
+    <div
+      data-testid="event-card"
+      className={`flex flex-col overflow-hidden rounded-sm border border-tile-border ${fill} ${box}`}
+    >
+      <span className="truncate text-caption uppercase tracking-wider text-text-muted">
+        {calendarName(e.calendarId)}
+      </span>
+      <span className={`flex min-w-0 items-baseline gap-2 ${line}`}>
+        <span className="flex-none font-bold tabular-nums text-text">
+          {whenLabel(e)}
+        </span>
+        <span className="min-w-0 truncate text-text">{e.summary}</span>
+      </span>
+    </div>
+  );
+}
+
+/**
  * Day view — the whole day, PAST INCLUDED. That is its reason to exist next to
  * the micro-tile, which only ever shows what is still ahead.
  */
@@ -280,19 +343,8 @@ function DayView({
   return (
     <ul className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
       {bucket.events.map((e, i) => (
-        <li
-          key={`${e.calendarId}-${e.start.getTime()}-${i}`}
-          className="flex items-baseline gap-3 rounded-md border border-tile-border bg-tile-fill px-4 py-2"
-        >
-          <span className="w-[76px] flex-none text-label font-semibold tabular-nums text-text">
-            {whenLabel(e)}
-          </span>
-          <span className="flex-1 truncate text-label text-text">
-            {e.summary}
-          </span>
-          <span className="flex-none text-caption text-text-muted">
-            {calendarName(e.calendarId)}
-          </span>
+        <li key={`${e.calendarId}-${e.start.getTime()}-${i}`}>
+          <EventCard event={e} size="day" />
         </li>
       ))}
     </ul>
@@ -302,7 +354,10 @@ function DayView({
 /**
  * Week view — SEVEN ROWS, not seven columns (UX-DR29). At 134px wide a day
  * column truncates everything; as a row, each day gets its name, its date and
- * its events in the clear.
+ * its events in the clear. The v3 mock draws columns; Florian kept the rows
+ * (D1, 2026-11-28) and the events took the mock's card, calendar name
+ * included. Up to `WEEK_CHIP_CAP` cards on one line, then "+N" — never a card
+ * wrapped out of sight.
  */
 function WeekView({ buckets, now }: { buckets: DayBucket[]; now: Date }) {
   return (
@@ -331,29 +386,41 @@ function WeekView({ buckets, now }: { buckets: DayBucket[]; now: Date }) {
                 {DATE_FMT.format(b.date)}
               </span>
             </div>
-            <div className="flex flex-1 flex-wrap items-center gap-2 overflow-hidden">
+            <div
+              data-testid="week-events"
+              className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden"
+            >
               {b.events.length === 0 ? (
                 <span className="text-caption text-text-muted">rien</span>
               ) : (
-                b.events.map((e, i) => (
-                  <span
-                    key={`${e.calendarId}-${e.start.getTime()}-${i}`}
-                    className="inline-flex h-8 max-w-full items-center gap-2 rounded-sm border border-card-border bg-card-fill px-3 text-caption"
-                  >
-                    <span className="font-bold tabular-nums text-text">
-                      {whenLabel(e)}
-                    </span>
-                    <span className="truncate text-text-muted">
-                      {e.summary}
-                    </span>
-                  </span>
-                ))
+                <WeekEvents events={b.events} />
               )}
             </div>
           </div>
         );
       })}
     </div>
+  );
+}
+
+/** A week row's cards: the first `WEEK_CHIP_CAP`, then the rest as "+N". */
+function WeekEvents({ events }: { events: AgendaEvent[] }) {
+  const { shown, overflow } = capEvents(events, WEEK_CHIP_CAP);
+  return (
+    <>
+      {shown.map((e, i) => (
+        <EventCard
+          key={`${e.calendarId}-${e.start.getTime()}-${i}`}
+          event={e}
+          size="chip"
+        />
+      ))}
+      {overflow > 0 ? (
+        <span className="flex-none text-caption font-semibold text-text-muted">
+          +{overflow}
+        </span>
+      ) : null}
+    </>
   );
 }
 
@@ -445,23 +512,6 @@ function MonthCell({ bucket, now }: { bucket: DayBucket; now: Date }) {
           +{overflow}
         </span>
       ) : null}
-    </div>
-  );
-}
-
-function Breadcrumb() {
-  const navigate = useNavigate();
-  return (
-    <div className="flex h-[34px] flex-none items-center gap-2 text-meta text-text-muted">
-      <button
-        type="button"
-        onClick={() => navigate("/")}
-        className="inline-flex min-h-[44px] items-center gap-1 text-label font-semibold text-text-muted"
-      >
-        ‹ Accueil
-      </button>
-      <span>·</span>
-      <b className="text-label font-semibold text-text">Agenda</b>
     </div>
   );
 }

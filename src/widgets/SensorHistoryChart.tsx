@@ -10,7 +10,9 @@ import {
   CartesianGrid,
   Tooltip,
   ReferenceLine,
+  ReferenceDot,
 } from "recharts";
+import { extremeLabel, type SeriesExtremes } from "./weather-format";
 
 export interface HistoryPoint {
   /** epoch ms */
@@ -42,8 +44,9 @@ export interface SensorHistoryChartProps {
    */
   readonly tickStep?: number;
   /**
-   * Horizontal reference lines (e.g. 26° red / 20° blue on temperature). Only
-   * shown when within the visible Y range (`ifOverflow="hidden"`).
+   * Horizontal reference lines (e.g. the room's own reference on the room
+   * detail chart, Story 13.2). Only shown when within the visible Y range
+   * (`ifOverflow="hidden"`).
    */
   readonly referenceLines?: readonly { y: number; color: string }[];
   /**
@@ -52,6 +55,15 @@ export interface SensorHistoryChartProps {
    * a value between two hours that does not exist. Same axes, same tooltip.
    */
   readonly kind?: "line" | "bar";
+  /**
+   * Min / max marks (Story 13.6, /meteo): a dot plus "min 4.8°" / "max 9.6°"
+   * on the lowest and highest points, `t-cool` / `t-warm`. The WORD carries
+   * the meaning, the colour only repeats it (UX-DR14). The Y axis gets 18px of
+   * padding at both ends and the plot 30px on the right, so a label at an
+   * edge is never clipped. Absent →
+   * the chart renders exactly as before (room detail, Électricité).
+   */
+  readonly extremes?: SeriesExtremes | null;
 }
 
 /**
@@ -73,6 +85,7 @@ export default function SensorHistoryChart({
   tickStep,
   referenceLines,
   kind = "line",
+  extremes,
 }: SensorHistoryChartProps) {
   if (series.length < 2) {
     return <span className="text-meta text-text-muted">Pas d'historique</span>;
@@ -90,7 +103,10 @@ export default function SensorHistoryChart({
       aria-label={ariaLabel}
     >
       <ResponsiveContainer width="100%" height="100%">
-        <Chart data={series} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+        <Chart
+          data={series}
+          margin={extremes ? EXTREMES_MARGIN : DEFAULT_MARGIN}
+        >
           <CartesianGrid
             vertical={false}
             strokeDasharray="4 4"
@@ -129,6 +145,7 @@ export default function SensorHistoryChart({
               yTicks ? [yTicks[0], yTicks[yTicks.length - 1]] : ["auto", "auto"]
             }
             ticks={yTicks}
+            padding={extremes ? EXTREMES_PADDING : undefined}
             allowDecimals={!yTicks}
             tickFormatter={(v: number) => `${Math.round(v)}${tickSuffix}`}
             tickLine={false}
@@ -161,6 +178,26 @@ export default function SensorHistoryChart({
               ifOverflow="hidden"
             />
           ))}
+          {extremes
+            ? EXTREME_MARKS.map(({ kind: mark, fill, position }) => (
+                <ReferenceDot
+                  key={mark}
+                  x={extremes[mark].t}
+                  y={extremes[mark].value}
+                  r={4}
+                  fill={fill}
+                  stroke="var(--color-ground-indigo)"
+                  strokeWidth={2}
+                  ifOverflow="visible"
+                  label={{
+                    value: extremeLabel(mark, extremes[mark].value),
+                    position,
+                    fill: "var(--color-text)",
+                    fontSize: 11,
+                  }}
+                />
+              ))
+            : null}
           {kind === "bar" ? (
             <Bar
               dataKey="value"
@@ -190,6 +227,17 @@ export default function SensorHistoryChart({
     </div>
   );
 }
+
+const DEFAULT_MARGIN = { top: 8, right: 8, bottom: 0, left: 0 };
+// A mark label is centred on its point: when the latest point is the max
+// (the usual afternoon), half the label lies past the plot's right edge.
+// 30px keeps "max −12.4°" inside the SVG (measured, WeatherDetail.layout.test).
+const EXTREMES_MARGIN = { ...DEFAULT_MARGIN, right: 30 };
+const EXTREMES_PADDING = { top: 18, bottom: 18 };
+const EXTREME_MARKS = [
+  { kind: "min", fill: "var(--color-t-cool)", position: "bottom" },
+  { kind: "max", fill: "var(--color-t-warm)", position: "top" },
+] as const;
 
 const HOUR_FMT = new Intl.DateTimeFormat("fr-FR", {
   hour: "2-digit",

@@ -12,12 +12,15 @@ import type { ReactNode } from "react";
 export function SectionCard({
   title,
   icon,
+  right,
   children,
   className = "",
 }: {
   title: string;
   /** Optional inline SVG (`currentColor`) shown before the title. */
   icon?: ReactNode;
+  /** Optional content at the heading's right end (e.g. a hint, Story 13.6). */
+  right?: ReactNode;
   /** Optional — a zone can render as an empty titled card until its feature lands. */
   children?: ReactNode;
   className?: string;
@@ -26,11 +29,34 @@ export function SectionCard({
     <section
       className={`rounded-lg border border-card-border bg-card-fill p-4 shadow-card backdrop-blur-glass ${className}`}
     >
-      <h2 className="mb-3 flex items-center gap-2 text-section-heading font-bold uppercase tracking-[0.08em] text-text-muted">
-        {icon ? <span className="shrink-0">{icon}</span> : null}
-        {title}
-      </h2>
+      {right ? (
+        <div className="mb-3 flex items-center gap-2">
+          <Heading title={title} icon={icon} className="min-w-0 flex-1" />
+          {right}
+        </div>
+      ) : (
+        <Heading title={title} icon={icon} className="mb-3" />
+      )}
       {children}
     </section>
+  );
+}
+
+function Heading({
+  title,
+  icon,
+  className,
+}: {
+  title: string;
+  icon?: ReactNode;
+  className: string;
+}) {
+  return (
+    <h2
+      className={`flex items-center gap-2 text-section-heading font-bold uppercase tracking-[0.08em] text-text-muted ${className}`}
+    >
+      {icon ? <span className="shrink-0">{icon}</span> : null}
+      {title}
+    </h2>
   );
 }

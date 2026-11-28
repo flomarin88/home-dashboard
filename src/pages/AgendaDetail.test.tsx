@@ -383,4 +383,96 @@ describe("AgendaDetail (Story 10.2)", () => {
       suivante.compareDocumentPosition(btn) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
+
+  describe("v3 grammar (Story 13.6)", () => {
+    const day = [
+      ev("Vétérinaire", at(2026, 7, 29, 18, 0), at(2026, 7, 29, 19, 0)),
+      ev(
+        "Anniv. Mamie",
+        at(2026, 7, 29),
+        at(2026, 7, 30),
+        true,
+        "calendar.anniversaires",
+      ),
+    ];
+
+    const card = (summary: string) =>
+      screen.getByText(summary).closest('[data-testid="event-card"]')!;
+
+    it("titles the page in the shared header, the controls in its row", () => {
+      const { container } = renderPage();
+      expect(
+        screen.getByRole("heading", { name: "Agenda" }),
+      ).toBeInTheDocument();
+      const row = container.querySelector(".h-\\[52px\\]") as HTMLElement;
+      expect(within(row).getByRole("heading", { name: "Agenda" })).toBeTruthy();
+      expect(
+        within(row).getByRole("button", { name: /^aujourd'hui$/i }),
+      ).toBeTruthy();
+    });
+
+    it("vue Jour : chaque événement porte le nom de son calendrier", () => {
+      read.events = day;
+      renderPage();
+      expect(screen.getAllByTestId("event-card")).toHaveLength(2);
+      expect(
+        within(card("Vétérinaire") as HTMLElement).getByText("Chats"),
+      ).toBeInTheDocument();
+      expect(
+        within(card("Anniv. Mamie") as HTMLElement).getByText("Anniversaires"),
+      ).toBeInTheDocument();
+    });
+
+    it("vue Semaine : chaque événement porte le nom de son calendrier", () => {
+      read.events = day;
+      renderPage();
+      fireEvent.click(screen.getByRole("tab", { name: "Semaine" }));
+      expect(screen.getAllByTestId("event-card")).toHaveLength(2);
+      expect(
+        within(card("Vétérinaire") as HTMLElement).getByText("Chats"),
+      ).toBeInTheDocument();
+      expect(
+        within(card("Anniv. Mamie") as HTMLElement).getByText("Anniversaires"),
+      ).toBeInTheDocument();
+    });
+
+    it("une journée entière dit « Journée » ET a un fond plus clair", () => {
+      read.events = day;
+      renderPage();
+      const timed = card("Vétérinaire") as HTMLElement;
+      const allDay = card("Anniv. Mamie") as HTMLElement;
+      expect(within(allDay).getByText("Journée")).toBeInTheDocument();
+      expect(allDay.className).toMatch(/bg-white\/\[0\.11\]/);
+      expect(within(timed).queryByText("Journée")).toBeNull();
+      expect(timed.className).toMatch(/bg-white\/\[0\.07\]/);
+    });
+
+    it("aucune couleur de domaine sur un événement (UX-DR26)", () => {
+      read.events = day;
+      renderPage();
+      fireEvent.click(screen.getByRole("tab", { name: "Semaine" }));
+      for (const card of screen.getAllByTestId("event-card"))
+        expect(card.outerHTML).not.toMatch(/accent-|security-|t-warm|t-cool/);
+    });
+
+    it("vue Semaine : 3 cartes au plus par jour, le reste compté « +N »", () => {
+      read.events = ["A", "B", "C", "D", "E"].map((t, i) =>
+        ev(t, at(2026, 7, 29, 8 + i, 0), at(2026, 7, 29, 9 + i, 0)),
+      );
+      renderPage();
+      fireEvent.click(screen.getByRole("tab", { name: "Semaine" }));
+      expect(screen.getAllByTestId("event-card")).toHaveLength(3);
+      expect(screen.getByText("+2")).toBeInTheDocument();
+      expect(screen.queryByText("D")).toBeNull();
+    });
+
+    it("vue Mois : pas de nom de calendrier dans les pastilles (D2)", () => {
+      read.events = day;
+      renderPage();
+      fireEvent.click(screen.getByRole("tab", { name: "Mois" }));
+      expect(screen.queryByTestId("event-card")).toBeNull();
+      expect(screen.queryByText("Chats")).toBeNull();
+      expect(screen.getByText("Vétérinaire")).toBeInTheDocument();
+    });
+  });
 });

@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, cleanup } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
 import "../index.css";
 
 /**
@@ -28,9 +27,6 @@ import "../index.css";
  * A guard, not a proof: desktop WebKit, not iPadOS 16.6, and no SF Pro on a
  * Linux runner. The on-device check stays due.
  */
-
-const VIEWPORT_H = 748;
-const STAGE_PADDING = 24; // KioskShell `p-6`
 
 // Mutable: rooms start live so `useEntityValue` records a last-known value,
 // then go unavailable → offline row WITH "dernière donnée HH:MM". `connection`
@@ -131,32 +127,23 @@ vi.mock("../nutriclaude", () => ({
   }),
 }));
 
-import { TopBar } from "../ui/TopBar";
 import { HomeByDomain } from "./HomeByDomain";
+import { KioskFrame } from "../test/kiosk-frame";
+import {
+  STAGE_PADDING,
+  VIEWPORT_H,
+  contentExtent,
+  lowestDescendantBottom,
+  settle,
+} from "../test/kiosk-measure";
 
-function KioskFrame() {
-  // Mirrors KioskShell (App.tsx): the fixed 1024×748 visible viewport and the
-  // stage with its padding, gap and `overflow-hidden`.
+/** The home in the shared kiosk frame (`src/test/kiosk-frame.tsx`). */
+function Home() {
   return (
-    <MemoryRouter>
-      <main className="fixed top-0 left-0 flex h-[748px] w-[1024px] items-center justify-center overflow-hidden">
-        <div className="relative flex h-full w-full max-w-[1024px] flex-col gap-grid-gap overflow-hidden p-6 text-text">
-          <TopBar />
-          <HomeByDomain />
-        </div>
-      </main>
-    </MemoryRouter>
+    <KioskFrame>
+      <HomeByDomain />
+    </KioskFrame>
   );
-}
-
-function lowestDescendantBottom(el: Element): number {
-  let max = el.getBoundingClientRect().bottom;
-  for (const d of el.querySelectorAll("*")) {
-    const r = d.getBoundingClientRect();
-    if (r.width === 0 && r.height === 0) continue;
-    max = Math.max(max, r.bottom);
-  }
-  return max;
 }
 
 beforeEach(() => {
@@ -166,11 +153,6 @@ beforeEach(() => {
 });
 // `globals: false` → Testing Library does not auto-clean between tests.
 afterEach(cleanup);
-
-async function settle() {
-  await document.fonts.ready;
-  await new Promise((r) => requestAnimationFrame(() => r(null)));
-}
 
 /** Height: each column holds its content, nothing passes the stage padding. */
 function expectFitsHeight(state: string) {
@@ -234,34 +216,6 @@ function roomRow(label: string) {
     (el) => el.textContent === label,
   );
   return name!.closest("button")!;
-}
-
-/**
- * Horizontal extent of what is actually PAINTED in `el`: its text (via
- * `Range`, so a `nowrap` text wider than its box counts), its SVG icons and
- * its pill boxes (`rounded-full`: border + padding). Box-filling wrappers
- * (`flex-1`, grid cells) are ignored — they would always report the cell's
- * width and make the measure vacuous. Screen-reader-only text is skipped.
- */
-function contentExtent(el: Element): { left: number; right: number } {
-  let left = Infinity;
-  let right = -Infinity;
-  const add = (r: DOMRect) => {
-    if (r.width === 0 && r.height === 0) return;
-    left = Math.min(left, r.left);
-    right = Math.max(right, r.right);
-  };
-  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-    if (!n.textContent?.trim() || n.parentElement?.closest(".sr-only"))
-      continue;
-    const range = document.createRange();
-    range.selectNodeContents(n);
-    add(range.getBoundingClientRect());
-  }
-  for (const d of el.querySelectorAll("svg, .rounded-full"))
-    add(d.getBoundingClientRect());
-  return { left, right };
 }
 
 /**
@@ -329,7 +283,7 @@ describe("HomeByDomain — fits 1024×748 with the maximum known content (WebKit
   });
 
   it("live, longest gap texts and both arrows: columns hold, rows fit", async () => {
-    const { getAllByText, getAllByRole } = render(<KioskFrame />);
+    const { getAllByText, getAllByRole } = render(<Home />);
     // Widest LIVE content (13.2): gap texts + ↑ arrows on every row.
     expect(getAllByText(/\/ clim$/)).toHaveLength(3);
     expect(getAllByText(/\/ obj\. 20°$/)).toHaveLength(1);
@@ -344,9 +298,9 @@ describe("HomeByDomain — fits 1024×748 with the maximum known content (WebKit
   });
 
   it("rooms offline after a value: columns hold, rows fit their width", async () => {
-    const { rerender, getAllByText } = render(<KioskFrame />);
+    const { rerender, getAllByText } = render(<Home />);
     hass.roomsOnline = false;
-    rerender(<KioskFrame />);
+    rerender(<Home />);
     // The offline rows must actually carry the timestamped pill (widest state)
     // and the bedrooms their battery pill (line 1 at full width).
     expect(getAllByText(/dernière donnée/).length).toBeGreaterThanOrEqual(4);
@@ -366,9 +320,9 @@ describe("HomeByDomain — fits 1024×748 with the maximum known content (WebKit
   });
 
   it("socket lost: every tile stale at once still fits", async () => {
-    const { rerender, getAllByText } = render(<KioskFrame />);
+    const { rerender, getAllByText } = render(<Home />);
     hass.connection = "disconnected";
-    rerender(<KioskFrame />);
+    rerender(<Home />);
     expect(getAllByText(/dernière donnée/).length).toBeGreaterThanOrEqual(4);
     await settle();
     console.info(
@@ -381,7 +335,7 @@ describe("HomeByDomain — fits 1024×748 with the maximum known content (WebKit
 
   it("Salon dB never seen: live values beside a timestamp-less stamp (—) fit", async () => {
     hass.unseen = "noise"; // connected, the sonomètre never reported
-    const { getByText } = render(<KioskFrame />);
+    const { getByText } = render(<Home />);
     // The Salon row is offline WITHOUT a timestamp, its other values live.
     expect(getByText("Hors ligne")).toHaveClass("sr-only");
     expect(roomRow("Salon").textContent).toMatch(/1240 ppm.*48 %.*— dB/);

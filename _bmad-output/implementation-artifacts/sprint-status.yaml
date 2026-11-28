@@ -178,7 +178,7 @@ development_status:
   13-3-scenes-et-automatisations: backlog  # Task 0 : liste réelle scene/script/automation
   13-4-lumieres-resume-et-page: backlog  # Task 0 : entités light.* des 7 pièces
   13-5-volets-resume-et-page: backlog  # Task 0 : entités cover.* des 7 pièces
-  13-6-pages-barre-grammaire-v3: backlog
+  13-6-pages-barre-grammaire-v3: review  # D1-D4 = 1 (2026-11-28) ; semaine plafonnée à 3 cartes + « +N » (décision dérivée à valider) ; preuve iPad due
   epic-13-retrospective: optional
 
 # Retrospective action items (see epic-1-retro-2026-07-15.md)

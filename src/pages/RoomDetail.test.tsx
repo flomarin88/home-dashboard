@@ -76,6 +76,7 @@ vi.mock("recharts", () => ({
   ReferenceLine: ({ y }: { y: number }) => (
     <div data-testid="ref-line" data-y={y} />
   ),
+  ReferenceDot: () => null,
 }));
 
 import { RoomDetailContent } from "./RoomDetail";

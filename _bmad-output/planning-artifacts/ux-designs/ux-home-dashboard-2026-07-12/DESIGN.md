@@ -52,6 +52,10 @@ typography:
     fontWeight: '600'
     letterSpacing: -0.02em
     note: 'tabular-nums — room temp'
+  page-title:
+    # detail-page header (Story 13.6): « ‹ Accueil » + icon + title
+    fontSize: 20px
+    fontWeight: '700'
   title:
     fontSize: 16px
     fontWeight: '700'
@@ -226,6 +230,8 @@ Visual specs only — behavior lives in EXPERIENCE.md.
 | **Climate stepper** | `{components.climate-stepper}` — −/+ buttons (**≥48px**) flanking the large cyan tabular setpoint `{typography.numeric-xl}`; mode chip + on/off meta. |
 | **Scene button** | `{components.scene-button}` — emoji + label, `{rounded.lg}`. Given IA prominence (hero action). |
 | **Top bar** | Clock `{components.top-bar-clock}` (tabular, with date sub) + 5 chips (météo, électricité, tortues, poubelles, agenda). _(The arm/disarm tile and cameras entry were removed from the code on 2026-07-23; cameras now live in the Extérieur card — SCP 2026-11-27.)_ |
+| **Page header** (detail pages) | One 52px row (Story 13.6): « ‹ Accueil » (muted, ≥44px target), the page's line icon + title in `{typography.page-title}`, then a right-hand slot — source + battery (/meteo) or the view controls (/agenda). Icon always beside its title (UX-DR37). |
+| **Range bar** (/meteo 7 days) | A 6px track `rgba(255,255,255,.08)` with a `t-cool → t-warm` gradient segment from the day's low to its high, on ONE scale for the week; both values written beside it (the gradient never carries the number). |
 | **Room row** (Ambiance) | Name + icon; temperature coloured by its gap to the reference (`t-warm` / `t-cool` / `security-alert`), arrow ↑→↓, gap in words below; CO₂ pill (ok/warn/alert) with arrow. Colour never alone (UX-DR34). |
 | **Summary tile** | Lumières / Volets: domain accent, "N allumées" / "N ouverts", one group action with undo, rest of the tile opens the page (UX-DR35). |
 | **Scene / Automation** | Scene: 76px button, icon + name. Automation: icon + name + next run in words + "Active / Suspendue" pill (UX-DR36). |

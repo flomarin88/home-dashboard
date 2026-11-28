@@ -204,7 +204,30 @@ _Source: U1 rework (2026-07-20) — floor pills replaced by a floor-grouped home
   [Salon, Aspirateur, Courses, Bureau] on one row. Measured 748/748 with ~180px
   of slack. The residual, unguarded part is TD-9.
 
-## TD-9 — L'invariant de hauteur du kiosque n'est gardé par aucun test · severity: medium · ✅ test posé (13.1)
+## TD-9 — L'invariant de hauteur du kiosque n'est gardé par aucun test · severity: medium · ✅ test posé (13.1), étendu (13.6)
+
+> **✅ Étendu aux pages de la barre (13.6, 2026-11-28)** : `WeatherDetail.layout.test.tsx` et
+> `AgendaDetail.layout.test.tsx`, sur un harnais partagé extrait de celui de l'accueil
+> (`src/test/kiosk-frame.tsx` : cadre `KioskShell`, `settle`, mesure du peint). Chaque page est
+> rendue avec son contenu maximal connu et mesurée en hauteur (rien sous 748 − 24), en largeur
+> de la rangée d'en-tête (rien ne dépasse, aucun contrôle n'en recouvre un autre) et carte par
+> carte (rien n'est rogné par un `overflow-hidden`, ce que la mesure de page seule ne voit pas).
+> Deux corrections apportées au mesureur : un texte en `truncate` compte jusqu'à sa propre
+> boîte (le `Range` rend la largeur non tronquée), et les marges consignées sont celles du
+> **peint**, plus celles des boîtes `flex-1` qui finissent toujours au bord (0 px vide).
+> Le harnais a trouvé deux vrais défauts, corrigés avant livraison : l'étiquette « max » coupée
+> de 19 px au bord droit de la courbe, et « pluie 100 % » sur deux lignes dans les 7 jours.
+>
+> Marges mesurées le 2026-11-28 (WebKit desktop) :
+>
+> - **/meteo** : 17 px sous le contenu peint le plus bas ; en-tête 474 px de jeu ; cartes « Actuel »
+>   2 px, « 7 jours » 6 px, horaires 67 px sous leur contenu ; étiquettes min / max à 2,9 px du
+>   bord droit et 21 px du haut de la courbe au pire cas (max au dernier point) ;
+> - **/agenda** : en-tête 117 px de jeu dans les trois vues, le libellé de période le plus long
+>   tient dans son plancher de 170 px ; Jour (8 événements) 111 px ; Semaine (3 cartes par jour,
+>   « +2 ») 21 px, cartes de 240 px (plancher de lisibilité 160 px) ; Mois (4 événements par
+>   jour) 6,5 px, cellule la plus serrée **1,5 px**. Hors ligne, le tampon prend sa propre
+>   ligne (il demande 122 px dans l'en-tête, qui n'en a que 117) : Jour 79 px, Semaine 19 px.
 
 > **✅ Test posé (13.1, 2026-11-27)** : `src/pages/HomeByDomain.layout.test.tsx`, lancé par
 > `npm run test:layout` (vitest browser mode + Playwright **WebKit**, Tailwind compilé, cadre
@@ -229,8 +252,8 @@ _Source: U1 rework (2026-07-20) — floor pills replaced by a floor-grouped home
 >   pastille de batterie est collée à l'écart de la grille (8 px par construction, le nom se
 >   tronque d'abord).
 >
-> Il couvre l'accueil seulement, pas les pages de détail. **La preuve iPad reste due** à chaque
-> changement de gabarit : WebKit desktop, sans SF Pro sur le runner Linux, ce n'est pas
+> Il couvrait l'accueil seulement jusqu'à la 13.6 (voir l'extension ci-dessus). **La preuve iPad
+> reste due** à chaque changement de gabarit : WebKit desktop, sans SF Pro sur le runner Linux, ce n'est pas
 > iPadOS 16.6.
 
 _Source: bug « carte du bas rognée » (2026-07-25), trouvé sur l'iPad, diagnostiqué
@@ -244,7 +267,8 @@ en reproduisant `main` contraint à 1024×748 dans Chrome._
   l'iPad là où Chrome mesurait 56px de dépassement. WebKit n'a pas remonté le
   débordement des descendants dans le `scrollHeight` d'un `flex-col` +
   `overflow:hidden`. **Ne pas refaire confiance à cette mesure sur ce moteur.**
-- **Reste ouvert:** les pages de détail ne sont pas mesurées ; le texte qui déborde
+- **Reste ouvert:** les pages de détail autres que /meteo et /agenda (Pièce, Climat,
+  Électricité, Aspirateur, Courses) ne sont pas mesurées ; le texte qui déborde
   d'une boîte de hauteur fixe et les valeurs hors plage ne sont pas couverts (cf.
   `deferred-work.md`, revue de code 13.1). Déclencheur : une page de détail qui
   déborde sur l'iPad, ou une story qui ajoute du contenu à l'accueil (le test doit
