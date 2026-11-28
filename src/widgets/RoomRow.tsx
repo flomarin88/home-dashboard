@@ -1,38 +1,90 @@
 import { useNavigate } from "react-router-dom";
+import { useHistory } from "@hakit/core";
 import type { EntityName } from "@hakit/core";
 import type { RoomId, Measure } from "../entities";
 import { roomSensors, getRoom, roomBattery } from "../entities";
 import { useEntityValue } from "../hakit/useEntityValue";
-import { formatSensorValue, co2ColorClass } from "./room-sensor-format";
+import { formatSensorValue, co2PillClass } from "./room-sensor-format";
+import {
+  gapLevel,
+  gapClass,
+  formatGap,
+  roomReference,
+  trendOf,
+  TEMP_TREND_DELTA,
+  CO2_TREND_DELTA,
+  type Trend,
+} from "./room-trend";
+import { useClimateReading } from "./useClimateReading";
 import { DropletIcon, Co2Icon, NoiseIcon, RoomIcon } from "./WeatherIcon";
 import { OfflinePill } from "../ui/OfflinePill";
 import { BatteryPill } from "../ui/BatteryPill";
 import { Skeleton } from "../ui/Skeleton";
 
+/** Trend window: the arrows compare to the value one hour ago (UX-DR34). */
+const TREND_HOURS = 1;
+
+const ARROW: Record<Trend, string> = { up: "↑", flat: "→", down: "↓" };
+const ARROW_LABEL: Record<Trend, string> = {
+  up: "en hausse",
+  flat: "stable",
+  down: "en baisse",
+};
+
 /**
- * RoomRow (Story 13.1, subset of UX-DR34) — one room's Netatmo ambience as a
- * compact row of the home « Ambiance » card. Replaces the floor-grouped
- * `RoomSensorCard`: the 24 h sparkline left the home (UX delta B, decision 1)
- * and lives on the room detail page only.
+ * ↑ → ↓ with an accessible name (the glyph alone is not enough). Without a
+ * trend (no history yet, or offline) its room is KEPT, invisible — no jump.
+ * Up / down wear the parent's colour; "stable" is muted, as in the mock.
+ */
+function TrendArrow({
+  trend,
+  box,
+}: {
+  trend: Trend | null;
+  /** Width + font size: the glyph must fit its fixed box (the temperature's
+   *  24px would overflow — measured by the WebKit layout test). */
+  box: string;
+}) {
+  if (trend == null)
+    return (
+      <span aria-hidden className={`invisible inline-block text-center ${box}`}>
+        →
+      </span>
+    );
+  return (
+    <span
+      role="img"
+      aria-label={ARROW_LABEL[trend]}
+      className={`inline-block text-center ${box} ${trend === "flat" ? "text-text-muted" : ""}`}
+    >
+      {ARROW[trend]}
+    </span>
+  );
+}
+
+/**
+ * RoomRow (Story 13.1, UX-DR34 since 13.2) — one room's Netatmo ambience as a
+ * compact row of the home « Ambiance » card. The 24 h curve lives on the room
+ * detail page only (UX delta B, decision 1).
  *
- * Line 1: room glyph + name, module battery, temperature as the glance value
- * (neutral colour — the gap-to-setpoint colour and the trend arrows are 13.2).
- * Line 2: CO₂ (air-quality colour from the existing 1000/2000 ppm thresholds),
- * humidity, and the dB for the Salon's sonomètre.
+ * Three fixed-height levels (decision D1 of 13.2, mock v3):
+ * - left: glyph + name + module battery; the CO₂ pill (air-quality band,
+ *   1000/2000 ppm) with its 1 h arrow (±100 ppm); humidity, and the dB for the
+ *   Salon's sonomètre;
+ * - right: the temperature coloured by its GAP to the room's reference — the
+ *   A/C setpoint upstairs, `SALON_TARGET_C` for the Salon — with its 1 h arrow
+ *   (±0.3°), and under it the gap in words (« +1.6° / clim », « ≈ consigne »,
+ *   « clim arrêtée »): colour is never alone (UX-DR14).
  *
  * The whole row is ONE button → `/room/:id`. Entity ids come from the central
  * mapping (AD-7); live state via `useEntityValue` (AD-3/AD-6). Obsolescence is
- * per entity, never blank: if ANY displayed measure (temperature / CO₂ /
- * humidity, and the Salon's dB) is stale the row goes dashed and keeps EVERY
- * last value, attenuated (muted, the CO₂ loses its air-quality colour — a
- * stale colour would mislead), with a compact
- * "Hors ligne" pill (icon + HH:MM of the oldest stale value) at the end of
- * line 2 (decision Florian, 2026-11-27, as the old room card did). Before the
- * first data, skeletons.
- *
- * The pill is the compact variant: the full "Hors ligne · dernière donnée
- * HH:MM" is ~190px and does not fit beside the values. Fixed line heights keep
- * loading / offline / live on the same footprint — no layout jump.
+ * per entity, never blank: if ANY displayed measure is stale the row goes
+ * dashed and keeps EVERY last value, attenuated — the temperature loses its
+ * gap colour, the CO₂ pill its band colour, the arrows hide (a trend computed
+ * on frozen data lies) — and the compact "Hors ligne" stamp (icon + HH:MM of
+ * the oldest stale value) takes the gap text's place (decision F2 of 13.1).
+ * Before the first data, skeletons. Fixed levels keep loading / offline / live
+ * on the same footprint — no layout jump.
  */
 export function RoomRow({ room }: { room: RoomId }) {
   const navigate = useNavigate();
@@ -48,6 +100,14 @@ export function RoomRow({ room }: { room: RoomId }) {
   const humidity = useEntityValue(idFor("humidity"));
   const noise = useEntityValue(idFor("noise"));
   const hasNoise = sensors.some((s) => s.measure === "noise");
+  // One-hour windows for the arrows only (never humidity / dB).
+  const tempHistory = useHistory(idFor("temperature"), {
+    hoursToShow: TREND_HOURS,
+  }).entityHistory;
+  const co2History = useHistory(idFor("co2"), {
+    hoursToShow: TREND_HOURS,
+  }).entityHistory;
+  const reference = roomReference(info.floor, useClimateReading());
 
   const loading = temperature.loading;
   // Offline if ANY of the room's DISPLAYED sensors is stale, not only
@@ -66,12 +126,25 @@ export function RoomRow({ room }: { room: RoomId }) {
     .filter((t): t is string => t != null && t !== "")
     .sort()[0];
 
+  // Gap colour + text: only live, with a known reference and a value.
+  const temp = Number(temperature.value);
+  const hasTemp = temperature.value != null && Number.isFinite(temp);
+  const gap =
+    reference.kind !== "none" && hasTemp ? temp - reference.value : null;
+  const tempClass = offline || gap == null ? "" : gapClass(gapLevel(gap));
+  const tempTrend = offline
+    ? null
+    : trendOf(tempHistory, temperature.value, TEMP_TREND_DELTA);
+  const co2Trend = offline
+    ? null
+    : trendOf(co2History, co2.value, CO2_TREND_DELTA);
+
   return (
     <button
       type="button"
       onClick={() => navigate(`/room/${room}`)}
       className={[
-        "flex h-16 w-full shrink-0 cursor-pointer flex-col justify-center gap-1 rounded-md border bg-tile-fill px-3 text-left",
+        "flex h-[76px] w-full shrink-0 cursor-pointer flex-col justify-center rounded-md border bg-tile-fill px-3 text-left",
         // One border-colour + one text-colour per state — never stack
         // conflicting utilities (Story 1.2 cascade lesson).
         offline
@@ -79,39 +152,55 @@ export function RoomRow({ room }: { room: RoomId }) {
           : "border-tile-border text-text",
       ].join(" ")}
     >
-      {/* `w-full` on both lines: WebKit does not stretch a flex item inside a
-          <button> flex container (see TileHeader). */}
-      <span className="flex h-8 w-full min-w-0 items-center gap-2">
-        <span className="shrink-0 text-text-muted">
-          <RoomIcon kind={info.kind} size={18} />
-        </span>
-        <span className="min-w-0 flex-1 truncate text-label font-semibold">
-          {info.label}
-        </span>
-        <BatteryPill entityId={roomBattery(room)} />
-        {loading ? (
-          <Skeleton className="h-6 w-20" />
-        ) : (
-          <span className="shrink-0 text-numeric-lg font-semibold tabular-nums">
-            {formatSensorValue(temperature.value, 1)} {temperature.unit ?? "°C"}
+      {/* The grid sits on an inner span, `w-full`: WebKit does not stretch a
+          child of a <button> flex container (see TileHeader), and a grid ON
+          the button is not to be trusted there either. */}
+      <span className="grid w-full grid-cols-[minmax(0,1fr)_auto] grid-rows-[22px_22px_16px] items-center gap-x-2 gap-y-0.5">
+        <span className="col-start-1 row-start-1 flex min-w-0 items-center gap-2">
+          <span className="shrink-0 text-text-muted">
+            <RoomIcon kind={info.kind} size={18} />
           </span>
-        )}
-      </span>
+          <span className="min-w-0 flex-1 truncate text-label font-semibold">
+            {info.label}
+          </span>
+          <BatteryPill entityId={roomBattery(room)} />
+        </span>
 
-      <span className="flex h-5 w-full min-w-0 items-center">
-        {loading ? (
-          <Skeleton className="h-3 w-32" />
-        ) : (
-          <>
+        <span className="col-start-2 row-span-2 row-start-1 justify-self-end">
+          {loading ? (
+            <Skeleton className="h-6 w-24" />
+          ) : (
+            <span
+              className={`flex items-center gap-0.5 whitespace-nowrap text-numeric-lg font-semibold tabular-nums ${tempClass}`}
+            >
+              {formatSensorValue(temperature.value, 1)}{" "}
+              {temperature.unit ?? "°C"}
+              <TrendArrow trend={tempTrend} box="w-[18px] text-title" />
+            </span>
+          )}
+        </span>
+
+        <span className="col-start-1 row-start-2 flex min-w-0 items-center">
+          {loading ? (
+            <Skeleton className="h-4 w-24" />
+          ) : (
+            <span
+              className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 text-meta font-semibold tabular-nums ${
+                offline ? "border-stale" : co2PillClass(co2.value)
+              }`}
+            >
+              <Co2Icon size={12} />
+              {formatSensorValue(co2.value, 0)} ppm
+              <TrendArrow trend={co2Trend} box="w-3" />
+            </span>
+          )}
+        </span>
+
+        <span className="col-start-1 row-start-3 flex min-w-0 items-center">
+          {loading ? (
+            <Skeleton className="h-3 w-20" />
+          ) : (
             <span className="flex min-w-0 items-center gap-2 whitespace-nowrap text-meta tabular-nums text-text-muted">
-              <span
-                className={`inline-flex items-center gap-1 ${
-                  offline ? "" : co2ColorClass(co2.value)
-                }`}
-              >
-                <Co2Icon size={12} />
-                {formatSensorValue(co2.value, 0)} ppm
-              </span>
               <span className="inline-flex items-center gap-1">
                 <DropletIcon size={12} />
                 {formatSensorValue(humidity.value, 0)} %
@@ -123,13 +212,18 @@ export function RoomRow({ room }: { room: RoomId }) {
                 </span>
               ) : null}
             </span>
-            {offline ? (
-              <span className="ml-auto shrink-0 pl-2">
-                <OfflinePill since={staleSince} compact />
-              </span>
-            ) : null}
-          </>
-        )}
+          )}
+        </span>
+
+        <span className="col-start-2 row-start-3 justify-self-end whitespace-nowrap text-caption font-semibold tabular-nums">
+          {loading ? null : offline ? (
+            <OfflinePill since={staleSince} compact />
+          ) : reference.kind === "none" ? (
+            <span className="text-text-muted">{reference.label}</span>
+          ) : gap != null ? (
+            <span className={tempClass}>{formatGap(gap, reference.kind)}</span>
+          ) : null}
+        </span>
       </span>
     </button>
   );

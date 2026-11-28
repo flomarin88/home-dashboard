@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
 
 const state = vi.hoisted(() => ({
@@ -8,11 +8,19 @@ const state = vi.hoisted(() => ({
   co2: "620" as string,
   humidity: "48" as string,
   noise: "42" as string,
+  climState: "cool" as string,
+  climSetpoint: 22 as number | null,
 }));
 
 vi.mock("@hakit/core", () => ({
   useEntity: (id: string) => {
     const last_changed = "2026-07-17T08:00:00Z";
+    if (id.startsWith("climate."))
+      return {
+        state: state.climState,
+        last_changed,
+        attributes: { temperature: state.climSetpoint },
+      };
     // co2 id contains "dioxyde_de_carbone"; check it before "temperature".
     if (id.includes("carbone"))
       return {
@@ -64,7 +72,10 @@ vi.mock("recharts", () => ({
   YAxis: () => null,
   CartesianGrid: () => null,
   Tooltip: () => null,
-  ReferenceLine: () => null,
+  // Rendered as a marker so the reference lines drawn can be asserted.
+  ReferenceLine: ({ y }: { y: number }) => (
+    <div data-testid="ref-line" data-y={y} />
+  ),
 }));
 
 import { RoomDetailContent } from "./RoomDetail";
@@ -93,6 +104,49 @@ beforeEach(() => {
   state.co2 = "620";
   state.humidity = "48";
   state.noise = "42";
+  state.climState = "cool";
+  state.climSetpoint = 22;
+});
+
+/** y of every reference line inside the chart tile titled `title`. */
+function refLines(title: string): number[] {
+  const tile = screen.getByText(title).closest("div.rounded-md")!;
+  return Array.from(tile.querySelectorAll('[data-testid="ref-line"]')).map(
+    (el) => Number(el.getAttribute("data-y")),
+  );
+}
+
+async function renderRoom(id: "salon" | "gaspard", label: string) {
+  render(
+    <MemoryRouter>
+      <RoomDetailContent room={{ id, label, kid: false } as never} />
+    </MemoryRouter>,
+  );
+  // The charts are lazy (Suspense): wait until every fallback is gone.
+  await waitFor(() => expect(screen.queryByText("Chargement…")).toBeNull());
+}
+
+describe("RoomDetail — temperature reference line (Story 13.2, D2)", () => {
+  it("the Salon's curve shows its 20° target, no longer the 26° line", async () => {
+    await renderRoom("salon", "Salon");
+    expect(refLines("Température")).toEqual([20]);
+  });
+
+  it("an upstairs room's curve shows the A/C setpoint", async () => {
+    await renderRoom("gaspard", "Gaspard");
+    expect(refLines("Température")).toEqual([22]);
+  });
+
+  it("A/C off → no temperature reference line (same rule as the home row)", async () => {
+    state.climState = "off";
+    await renderRoom("gaspard", "Gaspard");
+    expect(refLines("Température")).toEqual([]);
+  });
+
+  it("the CO₂ curve keeps its 1000 / 2000 ppm lines", async () => {
+    await renderRoom("salon", "Salon");
+    expect(refLines("CO₂")).toEqual([1000, 2000]);
+  });
 });
 
 describe("RoomDetail (Story 6.2 → room history)", () => {

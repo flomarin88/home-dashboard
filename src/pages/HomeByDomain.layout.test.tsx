@@ -60,8 +60,10 @@ vi.mock("@hakit/core", () => {
         if (!hass.roomsOnline) return entity("unavailable");
         if (hass.unseen && id.includes(hass.unseen))
           return entity("unavailable");
+        // 31.5° vs the A/C's 21° (+10.5° / clim) and vs the Salon's 20°
+        // (+11.5° / obj. 20°): the longest gap texts of the row (13.2).
         if (id.includes("temperature"))
-          return entity("21.53", { unit_of_measurement: "°C" });
+          return entity("31.53", { unit_of_measurement: "°C" });
         if (id.includes("carbone"))
           return entity("1240", { unit_of_measurement: "ppm" });
         if (id.includes("humidite"))
@@ -71,7 +73,7 @@ vi.mock("@hakit/core", () => {
       }
       if (id.startsWith("climate."))
         return entity("cool", {
-          temperature: 22,
+          temperature: 21,
           current_temperature: 24.5,
           fan_mode: "auto",
           swing_mode: "on",
@@ -100,8 +102,13 @@ vi.mock("@hakit/core", () => {
     useHass: (selector: (s: { connectionStatus: string }) => unknown) =>
       selector({ connectionStatus: hass.connection }),
     useService: () => new Proxy({}, { get: () => noop }),
-    useHistory: () => ({
-      entityHistory: [],
+    // One hour ago: 30.0° and 1000 ppm → both arrows ↑ (widest: arrows shown).
+    useHistory: (id: string) => ({
+      entityHistory: id.includes("temperature")
+        ? [{ s: "30.0", lu: 1 }]
+        : id.includes("carbone")
+          ? [{ s: "1000", lu: 1 }]
+          : [],
       coordinates: [],
       timeline: [],
       loading: false,
@@ -172,7 +179,7 @@ function expectFitsHeight(state: string) {
   // pass on an empty layout): the gap token and a fixed room-row height.
   expect(getComputedStyle(grid).rowGap).toBe("14px");
   const firstRow = roomRow("Parents");
-  expect(firstRow.getBoundingClientRect().height).toBe(64);
+  expect(firstRow.getBoundingClientRect().height).toBe(76);
 
   const report: string[] = [];
   const columns = Array.from(
@@ -230,14 +237,44 @@ function roomRow(label: string) {
 }
 
 /**
- * Width: an offline row carries the attenuated values AND the compact stamp
- * on line 2 (widest case: the Salon's CO₂ + humidity + dB). Nothing may spill
- * past the row's inner right edge (the button does not clip), and the values
- * may not slide under the stamp.
+ * Horizontal extent of what is actually PAINTED in `el`: its text (via
+ * `Range`, so a `nowrap` text wider than its box counts), its SVG icons and
+ * its pill boxes (`rounded-full`: border + padding). Box-filling wrappers
+ * (`flex-1`, grid cells) are ignored — they would always report the cell's
+ * width and make the measure vacuous. Screen-reader-only text is skipped.
+ */
+function contentExtent(el: Element): { left: number; right: number } {
+  let left = Infinity;
+  let right = -Infinity;
+  const add = (r: DOMRect) => {
+    if (r.width === 0 && r.height === 0) return;
+    left = Math.min(left, r.left);
+    right = Math.max(right, r.right);
+  };
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (!n.textContent?.trim() || n.parentElement?.closest(".sr-only"))
+      continue;
+    const range = document.createRange();
+    range.selectNodeContents(n);
+    add(range.getBoundingClientRect());
+  }
+  for (const d of el.querySelectorAll("svg, .rounded-full"))
+    add(d.getBoundingClientRect());
+  return { left, right };
+}
+
+/**
+ * Width of the three-level room row (13.2, D1): left cells (name + battery,
+ * CO₂ pill, humidity / dB) and right cells (temperature + arrow, gap text or
+ * offline stamp). Nothing may spill past the row's inner right edge (the
+ * button does not clip), and no left content may run under the right content
+ * it sits beside. `expectStamp`: every measured row is offline.
  */
 function expectRoomRowsFitWidth(
   state: string,
   labels = ["Parents", "Gaspard", "Nathan", "Salon"],
+  expectStamp = true,
 ) {
   const report: string[] = [];
   for (const label of labels) {
@@ -245,31 +282,40 @@ function expectRoomRowsFitWidth(
     const innerRight =
       row.getBoundingClientRect().right -
       parseFloat(getComputedStyle(row).paddingRight);
-    let right = 0;
-    for (const d of row.querySelectorAll("*")) {
-      const r = d.getBoundingClientRect();
-      if (r.width === 0 && r.height === 0) continue;
-      right = Math.max(right, r.right);
-    }
+    const { right } = contentExtent(row);
     expect(
       right,
       `[${state}] ${label} row spills ${Math.ceil(right - innerRight)}px to the right`,
     ).toBeLessThanOrEqual(innerRight + 0.5);
-    // The stamp is `shrink-0 ml-auto`, so a too-long line does not spill: the
-    // values slide UNDER it. Line 2 = [values, stamp]: no overlap.
-    const [values, stamp] = Array.from(row.children[1].children);
-    expect(stamp, `[${state}] ${label}: offline stamp missing`).toBeDefined();
-    let valuesRight = 0;
-    for (const d of values.querySelectorAll("*")) {
-      valuesRight = Math.max(valuesRight, d.getBoundingClientRect().right);
+    if (expectStamp)
+      expect(
+        row.querySelector(".sr-only")?.textContent ?? "",
+        `[${state}] ${label}: offline stamp missing`,
+      ).toMatch(/^Hors ligne/);
+
+    const cells = Array.from(row.firstElementChild!.children);
+    const left = cells.filter((c) => c.className.includes("col-start-1"));
+    const rightCells = cells.filter((c) => c.className.includes("col-start-2"));
+    expect(left, `[${state}] ${label}: grid cells`).toHaveLength(3);
+    expect(rightCells, `[${state}] ${label}: grid cells`).toHaveLength(2);
+    let spare = Infinity;
+    for (const a of left) {
+      const ra = a.getBoundingClientRect();
+      for (const b of rightCells) {
+        const rb = b.getBoundingClientRect();
+        if (ra.bottom <= rb.top || rb.bottom <= ra.top) continue; // not beside
+        const aRight = contentExtent(a).right;
+        const bLeft = contentExtent(b).left;
+        if (!Number.isFinite(aRight) || !Number.isFinite(bLeft)) continue;
+        expect(
+          aRight,
+          `[${state}] ${label}: left content runs ${Math.ceil(aRight - bLeft)}px under the right content`,
+        ).toBeLessThanOrEqual(bLeft + 0.5);
+        spare = Math.min(spare, bLeft - aRight);
+      }
     }
-    const stampLeft = stamp.getBoundingClientRect().left;
-    expect(
-      valuesRight,
-      `[${state}] ${label}: values run ${Math.ceil(valuesRight - stampLeft)}px under the offline stamp`,
-    ).toBeLessThanOrEqual(stampLeft + 0.5);
     report.push(
-      `[${state}] ${label}: ${(stampLeft - valuesRight).toFixed(1)}px between values and stamp`,
+      `[${state}] ${label}: ${spare.toFixed(1)}px between left and right content`,
     );
   }
   return report;
@@ -279,6 +325,21 @@ describe("HomeByDomain — fits 1024×748 with the maximum known content (WebKit
   it("runs in the kiosk's time zone (the stamps are local HH:MM)", () => {
     expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(
       "Europe/Paris",
+    );
+  });
+
+  it("live, longest gap texts and both arrows: columns hold, rows fit", async () => {
+    const { getAllByText, getAllByRole } = render(<KioskFrame />);
+    // Widest LIVE content (13.2): gap texts + ↑ arrows on every row.
+    expect(getAllByText(/\/ clim$/)).toHaveLength(3);
+    expect(getAllByText(/\/ obj\. 20°$/)).toHaveLength(1);
+    expect(getAllByRole("img", { name: "en hausse" })).toHaveLength(8);
+    await settle();
+    console.info(
+      [
+        ...expectFitsHeight("live"),
+        ...expectRoomRowsFitWidth("live", undefined, false),
+      ].join("\n"),
     );
   });
 

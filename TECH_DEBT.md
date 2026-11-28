@@ -211,18 +211,23 @@ _Source: U1 rework (2026-07-20) — floor pills replaced by a floor-grouped home
 > 1024×748 qui reproduit `KioskShell`, fuseau `Europe/Paris` épinglé sur le contexte du
 > navigateur). Il rend l'accueil avec le contenu maximal connu et mesure **par rectangles**
 > (`getBoundingClientRect`, jamais `scrollHeight`, cf. note d'instrument) que chaque colonne
-> contient son contenu, que rien ne dépasse 748 − 24, et que les lignes de pièce hors ligne
-> tiennent en largeur (valeurs + tampon compact, sans chevauchement). Trois états mesurés :
-> pièces hors ligne avec heure, socket perdue (toutes les tuiles en variante périmée), dB du
-> Salon jamais vu (tampon sans heure, « — »). Branché en CI (`ci.yml`) et au déploiement
-> (`deploy.yml`) ; pas en pre-commit (coût du lancement de WebKit, décision D4).
+> contient son contenu et que rien ne dépasse 748 − 24. Pour la largeur des lignes de pièce
+> (3 niveaux depuis la 13.2), il mesure **ce qui est peint** (texte via `Range`, icônes SVG,
+> bordures des pastilles) : rien ne dépasse le bord intérieur, et le contenu de gauche ne passe
+> jamais sous celui de droite. Cinq états mesurés : en direct avec les écarts les plus longs et
+> les flèches (13.2), pièces hors ligne avec heure, socket perdue (toutes les tuiles en variante
+> périmée), dB du Salon jamais vu (tampon sans heure, « — »). Branché en CI (`ci.yml`) et au
+> déploiement (`deploy.yml`) ; pas en pre-commit (coût du lancement de WebKit, décision D4).
 >
-> Marges mesurées le 2026-11-28 :
+> Marges mesurées le 2026-11-28 (après la 13.2, lignes de pièce de 76 px) :
 >
-> - hauteur : 113 px dans Ambiance, 222 px dans Maison (socket perdue : 197 / 340 px). Une 5ᵉ
->   ligne de pièce tient, une 6ᵉ déborde de 35 px ;
-> - largeur : 10,6 px sur le Salon (valeurs + « HH:MM »), la ligne la plus large ; 36,9 px avec
->   le tampon sans heure.
+> - hauteur : **65 px** dans Ambiance, 222 px dans Maison (socket perdue : 149 / 340 px). **Une
+>   5ᵉ ligne de pièce ne tient plus** (76 + 8 px) : choix D1 de la 13.2 (Florian), qui revient
+>   sur l'AC 9 amendée de la 13.1. Les tuiles de résumé de la 13.4 et de la 13.5 devront tenir
+>   dans ces 65 px ou aller ailleurs ;
+> - largeur : 36,2 px sur le Salon entre valeurs et température ou écart ; sur les chambres, la
+>   pastille de batterie est collée à l'écart de la grille (8 px par construction, le nom se
+>   tronque d'abord).
 >
 > Il couvre l'accueil seulement, pas les pages de détail. **La preuve iPad reste due** à chaque
 > changement de gabarit : WebKit desktop, sans SF Pro sur le runner Linux, ce n'est pas

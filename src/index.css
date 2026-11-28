@@ -33,6 +33,14 @@
   --color-security-ok: #38d17a;
   --color-security-alert: #ff5d5d;
 
+  /* Sensor VALUE scale vs its reference (Story 13.2, UX-DR34, DESIGN.md):
+   * temperature above (+0.5 to +2°) / below (< −0.5°) the room's reference.
+   * "t-hot" (> +2°) is security-alert. Not a domain accent — never use these
+   * for decoration (DESIGN.md Do/Don't). Neither the shutters blue nor the
+   * climate cyan, on purpose. */
+  --color-t-warm: #ff9a62;
+  --color-t-cool: #9db7ff;
+
   /* Tariff periods — heures creuses / pleines (Story 9.2).
    *
    * Taken verbatim from the mock (`mock-conso-topbar.html:13-14`) on Florian's

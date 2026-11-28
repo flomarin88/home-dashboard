@@ -416,3 +416,4 @@ Claude Opus 5.5 (`claude-opus-5-5`), dev-story, 2026-11-27.
 - 2026-11-27 — Implémentation (dev-story). Décisions Florian : AC 9 amendée (une 5ᵉ ligne de pièce tient), F2 tranché (valeurs atténuées hors ligne, tampon compact). Test WebKit étendu à la largeur des lignes de pièce. Reste : preuve iPad (10.6 / AC 12).
 - 2026-11-27 — Preuve iPad validée par Florian ; story en review.
 - 2026-11-28 — Code review : D1 tranchée (tampon sans heure → « — »), 8 patchs appliqués (heure de la mesure périmée la plus ancienne, dB dans la garde hors ligne, tests de `RoomSensorCard` repris, batteries et socket perdue mesurées, fuseau épinglé sur WebKit, TD-9 nettoyée, `vitest` épinglé), 5 points différés dans `deferred-work.md`. Story en done.
+- 2026-11-28 — Note : la 13.2 (décision D1, Florian) passe les lignes de pièce à 76 px ; la 5ᵉ ligne de pièce de l'AC 9 amendée ne tient plus (marge Ambiance 65 px, TD-9).

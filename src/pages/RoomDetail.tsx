@@ -3,7 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useHistory } from "@hakit/core";
 import type { EntityName } from "@hakit/core";
 import { isConfigured } from "../hakit";
-import { ROOMS, sensor, roomBattery } from "../entities";
+import { ROOMS, sensor, roomBattery, getRoom } from "../entities";
 import type { Room, RoomId, Measure } from "../entities";
 import { useEntityValue } from "../hakit/useEntityValue";
 import {
@@ -11,12 +11,10 @@ import {
   co2ColorClass,
   co2Color,
 } from "../widgets/room-sensor-format";
+import { roomReference, roomReferenceLines } from "../widgets/room-trend";
+import { useClimateReading } from "../widgets/useClimateReading";
 import { BatteryPill } from "../ui/BatteryPill";
-import {
-  SPARKLINE_HOURS,
-  TEMP_REFERENCE_LINES,
-  CO2_REFERENCE_LINES,
-} from "../config";
+import { SPARKLINE_HOURS, CO2_REFERENCE_LINES } from "../config";
 
 // Shared lazy chunk with /meteo — Recharts stays off the home warm-start bundle.
 const SensorHistoryChart = lazy(() => import("../widgets/SensorHistoryChart"));
@@ -30,7 +28,8 @@ interface MeasureConfig {
   readonly decimals: number;
   /** Force whole-step Y ticks (temperature only — degree by degree). */
   readonly tickStep?: number;
-  /** Horizontal reference lines (temperature: 26° red / 20° blue; CO₂: 1000/2000). */
+  /** Horizontal reference lines (CO₂: 1000/2000). The temperature line is the
+   *  room's own reference, computed per room (`roomReferenceLines`, 13.2). */
   readonly referenceLines?: readonly { y: number; color: string }[];
   /** Colour the current numeric value by threshold (e.g. CO₂ air quality). */
   readonly valueColorClass?: (state: string | null) => string;
@@ -49,7 +48,6 @@ const MEASURE_CONFIG: Record<Measure, MeasureConfig> = {
     tickSuffix: "°",
     decimals: 1,
     tickStep: 1,
-    referenceLines: TEMP_REFERENCE_LINES,
   },
   co2: {
     title: "CO₂",
@@ -133,6 +131,13 @@ function MeasureTile({ room, measure }: { room: RoomId; measure: Measure }) {
   // entities/ only (AD-7) if a measure is ever unmapped.
   const id = (entry?.entityId ?? "unknown") as EntityName;
   const current = useEntityValue(id);
+  // Temperature: the room's reference (A/C setpoint upstairs, the Salon's
+  // fixed target), the same rule as the home row. Hooks run for every tile.
+  const reference = roomReference(getRoom(room).floor, useClimateReading());
+  const referenceLines =
+    measure === "temperature"
+      ? roomReferenceLines(reference)
+      : cfg.referenceLines;
   const { entityHistory } = useHistory(id, { hoursToShow: SPARKLINE_HOURS });
   const series = entityHistory
     .map((h) => ({ t: (h.lc ?? h.lu) * 1000, value: Number(h.s) }))
@@ -176,7 +181,7 @@ function MeasureTile({ room, measure }: { room: RoomId; measure: Measure }) {
             unit={cfg.unit}
             decimals={cfg.decimals}
             tickStep={cfg.tickStep}
-            referenceLines={cfg.referenceLines}
+            referenceLines={referenceLines}
           />
         </Suspense>
       </div>

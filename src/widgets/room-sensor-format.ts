@@ -65,3 +65,21 @@ export function co2ColorClass(
 export function co2Color(state: string | number | null | undefined): string {
   return CO2_COLOR_VAR[co2Level(state)];
 }
+
+// Pill = text colour + a tinted border/fill of the same band (mock v3 `.co2`).
+const CO2_PILL_CLASS: Record<Co2Level, string> = {
+  ok: "text-security-ok border-security-ok/40 bg-security-ok/10",
+  warn: "text-accent-lights border-accent-lights/45 bg-accent-lights/10",
+  alert: "text-security-alert border-security-alert/50 bg-security-alert/10",
+  none: "text-text-muted border-tile-border",
+};
+
+/**
+ * CO₂ pill classes (home room row, Story 13.2): text + tinted border and fill
+ * of the air-quality band. Same thresholds as `co2ColorClass` (one source).
+ */
+export function co2PillClass(
+  state: string | number | null | undefined,
+): string {
+  return CO2_PILL_CLASS[co2Level(state)];
+}
