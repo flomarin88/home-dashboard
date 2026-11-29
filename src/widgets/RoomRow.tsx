@@ -68,9 +68,10 @@ function TrendArrow({
  * detail page only (UX delta B, decision 1).
  *
  * Three fixed-height levels (decision D1 of 13.2, mock v3):
- * - left: glyph + name + module battery; the CO₂ pill (air-quality band,
- *   1000/2000 ppm) with its 1 h arrow (±100 ppm); humidity, and the dB for the
- *   Salon's sonomètre;
+ * - left: glyph + name (whole: the module battery moved to the third line,
+ *   « Gaspard » was cut beside it — review 13.3); the CO₂ pill (air-quality band,
+ *   1000/2000 ppm) with its 1 h arrow (±100 ppm); humidity, the dB for the
+ *   Salon's sonomètre, and the bedroom module's battery;
  * - right: the temperature coloured by its GAP to the room's reference — the
  *   A/C setpoint upstairs, `SALON_TARGET_C` for the Salon — with its 1 h arrow
  *   (±0.3°), and under it the gap in words (« +1.6° / clim », « ≈ consigne »,
@@ -163,7 +164,6 @@ export function RoomRow({ room }: { room: RoomId }) {
           <span className="min-w-0 flex-1 truncate text-label font-semibold">
             {info.label}
           </span>
-          <BatteryPill entityId={roomBattery(room)} />
         </span>
 
         <span className="col-start-2 row-span-2 row-start-1 justify-self-end">
@@ -196,7 +196,7 @@ export function RoomRow({ room }: { room: RoomId }) {
           )}
         </span>
 
-        <span className="col-start-1 row-start-3 flex min-w-0 items-center">
+        <span className="col-start-1 row-start-3 flex min-w-0 items-center gap-2">
           {loading ? (
             <Skeleton className="h-3 w-20" />
           ) : (
@@ -213,6 +213,7 @@ export function RoomRow({ room }: { room: RoomId }) {
               ) : null}
             </span>
           )}
+          <BatteryPill entityId={roomBattery(room)} />
         </span>
 
         <span className="col-start-2 row-start-3 justify-self-end whitespace-nowrap text-caption font-semibold tabular-nums">

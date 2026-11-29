@@ -285,3 +285,4 @@ Claude Opus 5.5 (claude-opus-5-5), Claude Code, 2026-11-29.
 - 2026-11-29 — D1 à D4 ratifiées par Florian (maquette v3 ; photo HA ; « Dernière : … » seulement ; pas de toast pour une suspension).
 - 2026-11-29 — dev-story : config, modèles, colonne centrale, accueil 3 colonnes (D1), page `/automatisations`, squelette (TD-12 soldée), docs ; mutations 15/15.
 - 2026-11-29 — revue en contexte frais : P2-1 (photo partagée) corrigé, P3 traités ; statut review.
+- 2026-11-29 — Florian valide l'interprétation de D3, la tuile lumière qui bascule et la correction du bug préexistant : dans Ambiance, le nom de la pièce était coupé à côté de la batterie (« Gaspard » 57 px dans 52 px ; « Parents » coupé aussi à 100 %). La batterie passe en 3e ligne de `RoomRow`, à côté de l'humidité. Le test WebKit vérifie désormais que le nom est entier, avec des batteries à 100 %.

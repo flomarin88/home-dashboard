@@ -108,6 +108,9 @@ vi.mock("@hakit/core", () => {
       // The camera batteries at 100 %, the widest value (Story 4.2).
       if (id === "sensor.entree_batterie" || id === "sensor.jardin_batterie")
         return entity("100");
+      // The room modules at 100 %, the widest pill: the room name must still
+      // be whole beside it (« Gaspard » was cut at 80 %, review 13.3).
+      if (/interieur_thermometre_.*_batterie/.test(id)) return entity("100");
       if (id.includes("batterie")) return entity("80");
       // Story 4.2: both cameras up, the Entrée detecting a person right now.
       if (id.startsWith("camera.")) return entity("idle");
@@ -415,8 +418,8 @@ function roomRow(label: string) {
 }
 
 /**
- * Width of the three-level room row (13.2, D1): left cells (name + battery,
- * CO₂ pill, humidity / dB) and right cells (temperature + arrow, gap text or
+ * Width of the three-level room row (13.2, D1): left cells (name, CO₂ pill,
+ * humidity / dB / battery) and right cells (temperature + arrow, gap text or
  * offline stamp). Nothing may spill past the row's inner right edge (the
  * button does not clip), and no left content may run under the right content
  * it sits beside. `expectStamp`: every measured row is offline.
@@ -442,6 +445,13 @@ function expectRoomRowsFitWidth(
         row.querySelector(".sr-only")?.textContent ?? "",
         `[${state}] ${label}: offline stamp missing`,
       ).toMatch(/^Hors ligne/);
+
+    // The room name is never ellipsised, battery pill included (review 13.3:
+    // « Gaspard » 57px in 52px).
+    const name = Array.from(row.querySelectorAll<HTMLElement>("span")).find(
+      (el) => el.textContent === label,
+    )!;
+    expect(cutText(name), `[${state}] ${label}: name cut`).toBe("");
 
     const cells = Array.from(row.firstElementChild!.children);
     const left = cells.filter((c) => c.className.includes("col-start-1"));
@@ -563,7 +573,7 @@ describe("HomeByDomain — fits 1024×748 with the maximum known content (WebKit
     hass.roomsOnline = false;
     rerender(<Home />);
     // The offline rows must actually carry the timestamped pill (widest state)
-    // and the bedrooms their battery pill (line 1 at full width).
+    // and the bedrooms their battery pill (line 3 at full width).
     expect(getAllByText(/dernière donnée/).length).toBeGreaterThanOrEqual(4);
     for (const bedroom of ["Parents", "Gaspard", "Nathan"]) {
       expect(
