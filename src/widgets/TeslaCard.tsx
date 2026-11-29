@@ -1,14 +1,15 @@
 import { useNavigate } from "react-router-dom";
 import { SectionCard } from "../ui/SectionCard";
 import { CarIcon, PlugIcon, ThermometerIcon } from "../ui/SectionIcons";
+import { useTeslaControls, type ClimateControl } from "./useTeslaControls";
 import { OfflinePill } from "../ui/OfflinePill";
 import { Skeleton } from "../ui/Skeleton";
 import { batteryColorClass, parseBattery } from "./vacuum-status";
 import {
-  cabinLine,
   chargeLine,
   chargingLabel,
   freshnessLabel,
+  formatTemp,
   isPlugged,
   roundKm,
   spokenTesla,
@@ -18,16 +19,21 @@ import { useTesla } from "./useTesla";
 
 /**
  * TeslaCard — the home's « Tesla » card, at the top of the right column
- * (Story 12.1, UX-DR38). READ-ONLY: the −/+ and « Lancer la clim à N° » of the
- * mock arrive with 12.2; nothing here looks touchable except the card itself,
- * ONE button to `/tesla`.
+ * (Stories 12.1 and 12.2, UX-DR38). The information zone (heading, level,
+ * charge) is ONE button to `/tesla`; the cabin-climate controls sit BESIDE it
+ * (a button cannot hold buttons): « Dedans N° », − / setpoint / +, and
+ * « Lancer » / « Arrêter » (decision D1 of 12.2: this 48px row replaces the
+ * 12.1 cabin line, the outside temperature lives on `/tesla`, the alert moved
+ * to the heading). −/+ stays local while the clim is off: one tap on « Lancer »
+ * sends ONE command (one wake). Waking reads « Réveil de la voiture… ».
  *
  * Top to bottom: level (30px) + whole km + charging state in words (plug icon
  * when plugged); the level bar with the charge-limit marker; « Pleine à HH:MM
- * · lim. N % » + power while charging, else « Limite N % »; the cabin line,
- * with the alert on its right ONLY when something is open or unlocked — the
- * card's height never moves with the alert. Freshness (« En ligne » /
- * « Endormie · depuis HH:MM », AD-19a) sits in the heading.
+ * · lim. N % » + power while charging, else « Limite N % »; then the climate
+ * row. The heading carries the alert (ONLY when something is open or
+ * unlocked) and the freshness (« En ligne » / « Endormie · depuis HH:MM »,
+ * AD-19a). While a command waits, the climate controls are blocked: a re-tap
+ * would send a second command to a car that is just waking.
  *
  * Only the battery level decides « Hors ligne » (AD-6): a field without
  * object, like the charge end when not charging, must never darken the card.
@@ -54,37 +60,59 @@ export function TeslaCard() {
   });
   const limit = parseBattery(t.chargeLimit);
   const loading = t.hero.loading && !t.offline;
+  const controls = useTeslaControls({
+    asleep: t.status === "off",
+    offline: t.offline,
+  });
+  const spoken = spokenTesla({
+    level,
+    km,
+    state: t.chargingState,
+    endsAt: t.chargeEndsAt,
+    limit: t.chargeLimit,
+    inside: t.insideTemp,
+    alert,
+    freshness,
+    offline: t.offline,
+  });
 
   return (
-    <button
-      type="button"
-      data-testid="tesla-card"
-      onClick={() => navigate("/tesla")}
-      aria-label={spokenTesla({
-        level,
-        km,
-        state: t.chargingState,
-        endsAt: t.chargeEndsAt,
-        limit: t.chargeLimit,
-        inside: t.insideTemp,
-        alert,
-        freshness,
-        offline: t.offline,
-      })}
-      className="block w-full flex-none text-left"
-    >
+    <div data-testid="tesla-card" className="flex-none">
       <SectionCard
         title="Tesla ›"
         icon={<CarIcon />}
         stale={t.offline}
+        wrap={(content) => (
+          <button
+            type="button"
+            onClick={() => navigate("/tesla")}
+            aria-label={spoken}
+            className="block w-full text-left"
+          >
+            {content}
+          </button>
+        )}
+        footer={
+          loading ? null : (
+            <ClimateRow climate={controls.climate} inside={t.insideTemp} />
+          )
+        }
         right={
-          t.offline ? (
-            <OfflinePill since={t.hero.since} />
-          ) : freshness ? (
-            <span className="shrink-0 text-meta text-text-muted">
-              {freshness}
-            </span>
-          ) : undefined
+          <span className="flex shrink-0 items-center gap-2 text-meta">
+            {alert ? (
+              <span
+                data-testid="tesla-alert"
+                className="font-semibold text-security-alert"
+              >
+                {alert.extra ? `${alert.text} +${alert.extra}` : alert.text}
+              </span>
+            ) : null}
+            {t.offline ? (
+              <OfflinePill since={t.hero.since} />
+            ) : freshness ? (
+              <span className="text-text-muted">{freshness}</span>
+            ) : null}
+          </span>
         }
       >
         {loading ? (
@@ -129,27 +157,74 @@ export function TeslaCard() {
                 </span>
               ) : null}
             </div>
-            <div className="h-px bg-tile-border" />
-            <div className="flex min-h-[20px] items-center gap-2 text-meta">
-              <span className="shrink-0 text-text-muted">
-                <ThermometerIcon />
-              </span>
-              <span className="min-w-0 flex-1 truncate text-text-muted tabular-nums">
-                {cabinLine(t.insideTemp, t.outsideTemp)}
-              </span>
-              {alert ? (
-                <span
-                  data-testid="tesla-alert"
-                  className="shrink-0 font-semibold text-security-alert"
-                >
-                  {alert.extra ? `${alert.text} +${alert.extra}` : alert.text}
-                </span>
-              ) : null}
-            </div>
           </div>
         )}
       </SectionCard>
-    </button>
+    </div>
+  );
+}
+
+/**
+ * The cabin-climate row (12.2, D1): « Dedans N° » — or the command's status
+ * (« Réveil de la voiture… », « Voiture injoignable ») — then − setpoint + and
+ * « Lancer » / « Arrêter ». Siblings of the navigation button: tapping them
+ * never opens `/tesla`. 48px targets (NFR2).
+ */
+function ClimateRow({
+  climate,
+  inside,
+}: {
+  climate: ClimateControl;
+  inside: string | null;
+}) {
+  const step =
+    "inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-md border border-tile-border bg-tile-fill text-title font-semibold text-text disabled:opacity-40";
+  return (
+    <div className="mt-2 flex items-center gap-2 border-t border-tile-border pt-2">
+      <span className="shrink-0 text-text-muted">
+        <ThermometerIcon />
+      </span>
+      <span
+        role="status"
+        className={`min-w-0 flex-1 truncate text-meta tabular-nums ${climate.status === "Voiture injoignable" ? "font-semibold text-security-alert" : "text-text-muted"}`}
+      >
+        {climate.status ?? `Dedans ${formatTemp(inside)}`}
+      </span>
+      <button
+        type="button"
+        aria-label="Baisser la consigne"
+        disabled={climate.disabled}
+        onClick={() => climate.bump(-1)}
+        className={step}
+      >
+        −
+      </button>
+      <span className="w-12 shrink-0 text-center text-title font-semibold tabular-nums text-accent-climate">
+        {`${climate.setpoint}°`}
+      </span>
+      <button
+        type="button"
+        aria-label="Monter la consigne"
+        disabled={climate.disabled}
+        onClick={() => climate.bump(1)}
+        className={step}
+      >
+        +
+      </button>
+      <button
+        type="button"
+        disabled={climate.disabled}
+        onClick={climate.on ? climate.stop : climate.launch}
+        aria-label={
+          climate.on
+            ? "Arrêter la clim"
+            : `Lancer la clim à ${climate.setpoint}°`
+        }
+        className="inline-flex h-12 shrink-0 items-center justify-center rounded-md border border-accent-climate/50 bg-accent-climate/15 px-4 text-label font-semibold text-text disabled:opacity-40"
+      >
+        {climate.on ? "Arrêter" : "Lancer"}
+      </button>
+    </div>
   );
 }
 

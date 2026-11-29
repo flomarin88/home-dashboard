@@ -15,6 +15,8 @@ export function SectionCard({
   right,
   stale = false,
   children,
+  wrap,
+  footer,
   className = "",
 }: {
   title: string;
@@ -26,21 +28,34 @@ export function SectionCard({
   stale?: boolean;
   /** Optional — a zone can render as an empty titled card until its feature lands. */
   children?: ReactNode;
+  /**
+   * Wraps the heading + children (e.g. in ONE navigation button), leaving the
+   * `footer` outside it — a card with its own controls cannot nest them in its
+   * navigation button (Story 12.2).
+   */
+  wrap?: (content: ReactNode) => ReactNode;
+  /** Rendered after the (wrapped) content, outside `wrap` — e.g. controls. */
+  footer?: ReactNode;
   className?: string;
 }) {
   return (
     <section
       className={`rounded-lg border ${stale ? "border-dashed border-stale" : "border-card-border"} bg-card-fill p-4 shadow-card backdrop-blur-glass ${className}`}
     >
-      {right ? (
-        <div className="mb-3 flex items-center gap-2">
-          <Heading title={title} icon={icon} className="min-w-0 flex-1" />
-          {right}
-        </div>
-      ) : (
-        <Heading title={title} icon={icon} className="mb-3" />
+      {(wrap ?? ((c: ReactNode) => c))(
+        <>
+          {right ? (
+            <div className="mb-3 flex items-center gap-2">
+              <Heading title={title} icon={icon} className="min-w-0 flex-1" />
+              {right}
+            </div>
+          ) : (
+            <Heading title={title} icon={icon} className="mb-3" />
+          )}
+          {children}
+        </>,
       )}
-      {children}
+      {footer}
     </section>
   );
 }

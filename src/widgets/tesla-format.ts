@@ -171,7 +171,7 @@ export function climateLabel(state: State, target: unknown): string {
   if (!known(state)) return "—";
   if (state === "off") return "Arrêtée";
   return typeof target === "number" && Number.isFinite(target)
-    ? `En marche · ${Math.round(target)}°`
+    ? `En marche · ${target}°` // as the control shows it (21.5°, review P2-4)
     : "En marche";
 }
 
@@ -240,4 +240,22 @@ export function spokenTesla({
     offline ? "Hors ligne" : freshness,
   ].filter((s): s is string => !!s);
   return `Tesla — ${segments.join(" ; ")} — ouvrir la page Tesla`;
+}
+
+/**
+ * A command's state in words (Story 12.2, AD-19b): a command to a sleeping car
+ * wakes it first (10-30 s), which is NOT a failure; only the vehicle timeout
+ * is (« Voiture injoignable », Nielsen 9). Null when nothing is in flight.
+ */
+export function commandStatus({
+  pending,
+  failed,
+  asleep,
+}: {
+  pending: boolean;
+  failed: boolean;
+  asleep: boolean;
+}): string | null {
+  if (pending) return asleep ? "Réveil de la voiture…" : "Envoi…";
+  return failed ? "Voiture injoignable" : null;
 }

@@ -7,6 +7,14 @@ const ha = vi.hoisted(() => ({
   states: {} as Record<string, string | undefined>,
   changed: {} as Record<string, string>,
   attrs: {} as Record<string, Record<string, unknown>>,
+  // Story 12.2: the cabin commands (entity.service.* via the optimistic hook).
+  svc: {
+    setTemperature: vi.fn(),
+    setHvacMode: vi.fn(),
+    turnOn: vi.fn(),
+    turnOff: vi.fn(),
+    selectOption: vi.fn(),
+  },
 }));
 
 vi.mock("@hakit/core", () => ({
@@ -17,13 +25,17 @@ vi.mock("@hakit/core", () => ({
       state,
       last_changed: ha.changed[id] ?? "2026-11-28T07:00:00Z",
       attributes: ha.attrs[id] ?? {},
+      service: ha.svc,
     };
   },
+  useService: () => ha.svc,
   useHass: (selector: (s: { connectionStatus: string }) => unknown) =>
     selector({ connectionStatus: ha.connectionStatus }),
 }));
 
 import { TeslaDetail, TeslaDetailContent } from "./TeslaDetail";
+import { usePendingStore } from "../state/pending";
+import { fireEvent } from "@testing-library/react";
 
 const P = "parking_tesla";
 const S = (r: string) => `sensor.${P}_${r}`;
@@ -83,7 +95,21 @@ beforeEach(() => {
   ha.connectionStatus = "connected";
   ha.states = full();
   ha.changed = {};
-  ha.attrs = { [`climate.${P}_climatisation`]: { temperature: 21 } };
+  ha.attrs = {
+    [`climate.${P}_climatisation`]: {
+      temperature: 21,
+      hvac_modes: ["off", "heat_cool"],
+    },
+    [`select.${P}_chauffage_du_siege_avant_gauche`]: {
+      options: ["off", "low", "medium", "high"],
+    },
+    [`select.${P}_siege_chauffant_avant_droit`]: {
+      options: ["off", "low", "medium", "high"],
+    },
+    [`select.${P}_volant_chauffant`]: { options: ["off", "low", "high"] },
+  };
+  usePendingStore.setState({ byId: {} });
+  for (const fn of Object.values(ha.svc)) fn.mockClear();
 });
 
 describe("TeslaDetail (Story 12.1, UX-DR33) — read-only", () => {
@@ -124,11 +150,62 @@ describe("TeslaDetail (Story 12.1, UX-DR33) — read-only", () => {
     expect(row("État", "Emplacement")).toBe("À la maison");
   });
 
-  it("nothing that looks like a switch: no button besides « Accueil »", () => {
+  it("Recharge and État stay read-only: no button in them (12.3 / 12.4 later)", () => {
     page();
-    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([
-      "‹ Accueil",
-    ]);
+    expect(within(card("Recharge")).queryAllByRole("button")).toHaveLength(0);
+    expect(within(card("État")).queryAllByRole("button")).toHaveLength(0);
+  });
+
+  it("Habitacle (12.2): −/+ while off is local, « Lancer » sends ONE command", () => {
+    page();
+    const c = card("Habitacle");
+    fireEvent.click(
+      within(c).getByRole("button", { name: "Monter la consigne" }),
+    );
+    expect(ha.svc.setTemperature).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(c).getByRole("button", { name: "Lancer la clim à 21.5°" }),
+    );
+    expect(ha.svc.setTemperature).toHaveBeenCalledOnce();
+    expect(ha.svc.setTemperature).toHaveBeenCalledWith({
+      serviceData: { temperature: 21.5, hvac_mode: "heat_cool" },
+    });
+    expect(
+      within(c).getByRole("button", { name: "Arrêter la clim" }),
+    ).toBeTruthy();
+  });
+
+  it("Habitacle: waking reads « Réveil de la voiture… » on the command", () => {
+    ha.states[B("statut")] = "off";
+    page();
+    fireEvent.click(
+      within(card("Habitacle")).getByRole("button", {
+        name: /^Lancer la clim/,
+      }),
+    );
+    expect(row("Habitacle", "Climatisation")).toBe("Réveil de la voiture…");
+  });
+
+  it("Habitacle: defrost toggles, seats and wheel show their levels in words", () => {
+    page();
+    const c = card("Habitacle");
+    fireEvent.click(within(c).getByRole("button", { name: /^Dégivrage/ }));
+    expect(ha.svc.turnOn).toHaveBeenCalledOnce();
+    const seat = within(c).getAllByRole("button", { name: "Doux" })[0];
+    expect(seat.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(within(c).getAllByRole("button", { name: "Moyen" })[0]);
+    expect(ha.svc.selectOption).toHaveBeenCalledWith({
+      serviceData: { option: "medium" },
+    });
+    // The wheel offers no « Moyen » (HA's options: off, low, high).
+    expect(within(c).getAllByRole("button", { name: "Moyen" })).toHaveLength(2);
+  });
+
+  it("offline: every cabin command is disabled", () => {
+    ha.states[S("niveau_de_batterie")] = "unavailable";
+    page();
+    for (const b of within(card("Habitacle")).getAllByRole("button"))
+      expect(b).toBeDisabled();
   });
 
   it("charge end unavailable → « — », and never « Hors ligne »", () => {

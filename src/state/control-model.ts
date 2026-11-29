@@ -1,4 +1,5 @@
 import type { AllDomains, HassEntityWithService } from "@hakit/core";
+import { TESLA_COMMAND_TIMEOUT_MS } from "../config";
 
 /**
  * A per-domain control model (AD-5). It carries the domain-specific knowledge
@@ -97,4 +98,50 @@ export const climateModel: ControlModel<"climate", ClimateModeTarget> = {
   isConverged: (target, state) => state === target,
   apply: (entity, target) =>
     entity.service.setHvacMode({ serviceData: { hvac_mode: target } }),
+};
+
+/**
+ * Tesla cabin climate (Story 12.2, FR-T3, AD-19b). The target is the hvac
+ * mode token (`heat_cool` on, `off`); the setpoint travels WITH the start:
+ * « Lancer la clim à N° » is ONE `set_temperature` carrying `temperature` and
+ * `hvac_mode`, so a sleeping car is woken once, not twice. `getSetpoint` is
+ * read at send time (the local −/+ value). Stopping is `set_hvac_mode: off`.
+ *
+ * Timeout = `TESLA_COMMAND_TIMEOUT_MS`: the wake is part of the wait.
+ */
+/** The car's hvac modes (HA's set; the real list is read in Task 0.4). */
+export type TeslaClimateTarget = ClimateModeTarget | "auto";
+
+export function makeTeslaClimateModel(
+  getSetpoint: () => number,
+): ControlModel<"climate", TeslaClimateTarget> {
+  return {
+    domain: "climate",
+    timeoutMs: TESLA_COMMAND_TIMEOUT_MS,
+    isConverged: (target, state) => state === target,
+    apply: (entity, target) =>
+      target === "off"
+        ? entity.service.setHvacMode({ serviceData: { hvac_mode: "off" } })
+        : entity.service.setTemperature({
+            serviceData: { temperature: getSetpoint(), hvac_mode: target },
+          }),
+  };
+}
+
+/** Tesla on/off switches — the defrost (Story 12.2). */
+export const teslaSwitchModel: ControlModel<"switch", "on" | "off"> = {
+  domain: "switch",
+  timeoutMs: TESLA_COMMAND_TIMEOUT_MS,
+  isConverged: (target, state) => state === target,
+  apply: (entity, target) =>
+    target === "on" ? entity.service.turnOn() : entity.service.turnOff(),
+};
+
+/** Tesla `select` heaters — front seats and steering wheel (Story 12.2). */
+export const teslaSelectModel: ControlModel<"select", string> = {
+  domain: "select",
+  timeoutMs: TESLA_COMMAND_TIMEOUT_MS,
+  isConverged: (target, state) => state === target,
+  apply: (entity, target) =>
+    entity.service.selectOption({ serviceData: { option: target } }),
 };

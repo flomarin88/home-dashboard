@@ -15,6 +15,7 @@ import {
   lockLabel,
   coverLabel,
   spokenTesla,
+  commandStatus,
 } from "./tesla-format";
 
 // TZ pinned to Europe/Paris (vitest.config.ts).
@@ -193,6 +194,8 @@ describe("page labels (AC 10)", () => {
     expect(climateLabel("off", 21)).toBe("Arrêtée");
     expect(climateLabel("heat_cool", 21)).toBe("En marche · 21°");
     expect(climateLabel("heat_cool", undefined)).toBe("En marche");
+    // Same value as the setpoint control, never rounded away (12.2 review).
+    expect(climateLabel("heat_cool", 21.5)).toBe("En marche · 21.5°");
     expect(climateLabel("unavailable", 21)).toBe("—");
     expect(lockLabel("locked")).toBe("Verrouillée");
     expect(lockLabel("unlocked")).toBe("Non verrouillée");
@@ -236,5 +239,31 @@ describe("spokenTesla (AC 8)", () => {
         offline: true,
       }),
     ).toBe("Tesla — 70 %, Débranchée ; Hors ligne — ouvrir la page Tesla");
+  });
+});
+
+describe("commandStatus (Story 12.2, AD-19b)", () => {
+  it("waking is never a failure: « Réveil de la voiture… » while asleep and pending", () => {
+    expect(commandStatus({ pending: true, failed: false, asleep: true })).toBe(
+      "Réveil de la voiture…",
+    );
+  });
+
+  it("awake and pending: « Envoi… »", () => {
+    expect(commandStatus({ pending: true, failed: false, asleep: false })).toBe(
+      "Envoi…",
+    );
+  });
+
+  it("timed out: « Voiture injoignable » (Nielsen 9)", () => {
+    expect(commandStatus({ pending: false, failed: true, asleep: true })).toBe(
+      "Voiture injoignable",
+    );
+  });
+
+  it("nothing in flight: no status", () => {
+    expect(
+      commandStatus({ pending: false, failed: false, asleep: false }),
+    ).toBeNull();
   });
 });

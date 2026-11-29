@@ -43,3 +43,15 @@ export const CAMERA_LIVE_MAX_MS = 60_000;
  * recalibrate with Task 0.2's measured wake time.
  */
 export const CAMERA_CONNECT_TIMEOUT_MS = 15_000;
+
+/**
+ * How long a Tesla command may take before « Voiture injoignable » (Story
+ * 12.2, AD-19b). A command to a SLEEPING car wakes it first — 10 to 30 s
+ * before HA echoes, against < 1 s for the house — and that wait is not a
+ * failure: the surface says « Réveil de la voiture… » meanwhile.
+ *
+ * ⚠️ PROVISIONAL (decision D2, 2026-11-28): 60 s = twice the announced worst
+ * wake time. To replace with Task 0.2's measure (worst of 3 real wakes × 2).
+ * Never reuse another domain's timeout (5 s lights, 120 s house A/C).
+ */
+export const TESLA_COMMAND_TIMEOUT_MS = 60_000;

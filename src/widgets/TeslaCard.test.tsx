@@ -9,6 +9,11 @@ const ha = vi.hoisted(() => ({
   states: {} as Record<string, string | undefined>,
   changed: {} as Record<string, string>,
   attrs: {} as Record<string, Record<string, unknown>>,
+  // Story 12.2: the climate commands (entity.service.* via the optimistic hook).
+  climate: {
+    setTemperature: vi.fn(),
+    setHvacMode: vi.fn(),
+  },
 }));
 
 vi.mock("@hakit/core", () => ({
@@ -19,13 +24,16 @@ vi.mock("@hakit/core", () => ({
       state,
       last_changed: ha.changed[id] ?? "2026-11-28T07:00:00Z",
       attributes: ha.attrs[id] ?? {},
+      service: ha.climate,
     };
   },
+  useService: () => ha.climate,
   useHass: (selector: (s: { connectionStatus: string }) => unknown) =>
     selector({ connectionStatus: ha.connectionStatus }),
 }));
 
 import { TeslaCard } from "./TeslaCard";
+import { usePendingStore } from "../state/pending";
 
 const P = "parking_tesla";
 const S = (role: string) => `sensor.${P}_${role}`;
@@ -42,6 +50,7 @@ function normal(): Record<string, string> {
     [B("statut")]: "on",
     [S("temperature_interieure")]: "24.9",
     [S("temperature_exterieure")]: "8",
+    [`climate.${P}_climatisation`]: "off",
     [`lock.${P}_verrou`]: "locked",
     [`cover.${P}_coffre`]: "closed",
     [`cover.${P}_coffre_avant`]: "closed",
@@ -68,6 +77,9 @@ function renderCard() {
 const card = () => screen.getByTestId("tesla-card");
 
 beforeEach(() => {
+  usePendingStore.setState({ byId: {} });
+  ha.climate.setTemperature.mockClear();
+  ha.climate.setHvacMode.mockClear();
   ha.connectionStatus = "connected";
   ha.states = normal();
   ha.changed = {};
@@ -82,7 +94,10 @@ describe("TeslaCard (Story 12.1, UX-DR38) — read-only", () => {
     expect(card().textContent).not.toContain("346.6");
     expect(screen.getByText("Débranchée")).toBeTruthy();
     expect(screen.getByText("Limite 80 %")).toBeTruthy();
-    expect(screen.getByText("Habitacle 24.9° · ext. 8.0°")).toBeTruthy();
+    // 12.2 (D1): the cabin line became the climate row, « Dedans N° »; the
+    // outside temperature is on /tesla only.
+    expect(screen.getByText("Dedans 24.9°")).toBeTruthy();
+    expect(card().textContent).not.toContain("ext.");
     expect(screen.getByText("En ligne")).toBeTruthy();
   });
 
@@ -164,11 +179,60 @@ describe("TeslaCard (Story 12.1, UX-DR38) — read-only", () => {
     expect(screen.queryByText(/Hors ligne/)).toBeNull();
   });
 
-  it("is ONE button that opens /tesla", () => {
+  it("ONE navigation button opens /tesla; the climate controls are its siblings (12.2)", () => {
     renderCard();
-    expect(screen.getAllByRole("button")).toHaveLength(1);
-    fireEvent.click(card());
+    const nav = screen.getByRole("button", { name: /ouvrir la page Tesla$/ });
+    // − / + / Lancer: never inside the navigation button.
+    expect(nav.querySelectorAll("button")).toHaveLength(0);
+    expect(
+      screen.getAllByRole("button").map((b) => b.getAttribute("aria-label")),
+    ).toEqual([
+      nav.getAttribute("aria-label"),
+      "Baisser la consigne",
+      "Monter la consigne",
+      "Lancer la clim à 21°",
+    ]);
+    fireEvent.click(nav);
     expect(screen.getByText("page tesla")).toBeTruthy();
+  });
+
+  it("the climate controls never navigate, and −/+ while off sends nothing", () => {
+    renderCard();
+    fireEvent.click(screen.getByRole("button", { name: "Monter la consigne" }));
+    expect(screen.getByText("21.5°")).toBeTruthy();
+    expect(screen.queryByText("page tesla")).toBeNull();
+    expect(ha.climate.setTemperature).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Lancer la clim à 21.5°" }),
+    );
+    expect(ha.climate.setTemperature).toHaveBeenCalledOnce();
+    expect(ha.climate.setTemperature).toHaveBeenCalledWith({
+      serviceData: { temperature: 21.5, hvac_mode: "heat_cool" },
+    });
+    expect(screen.queryByText("page tesla")).toBeNull();
+  });
+
+  it("asleep: launching reads « Réveil de la voiture… », and « Arrêter » appears", () => {
+    ha.states[B("statut")] = "off";
+    renderCard();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Lancer la clim à 21°" }),
+    );
+    expect(screen.getByText("Réveil de la voiture…")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Arrêter la clim" }),
+    ).toBeTruthy();
+  });
+
+  it("offline: the climate controls are disabled", () => {
+    ha.connectionStatus = "disconnected";
+    renderCard();
+    for (const name of [
+      "Baisser la consigne",
+      "Monter la consigne",
+      "Lancer la clim à 21°",
+    ])
+      expect(screen.getByRole("button", { name })).toBeDisabled();
   });
 
   it("VoiceOver reads the whole card", () => {

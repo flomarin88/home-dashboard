@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, cleanup } from "@testing-library/react";
+import { render, cleanup, act } from "@testing-library/react";
 import "../index.css";
 
 /**
@@ -9,7 +9,8 @@ import "../index.css";
  *
  * MAXIMUM known content: charging (end, power + rate), asleep away from home
  * (the longest header text), every door and window open (the longest lists,
- * which wrap), every heater on, two-digit negative temperatures; then the
+ * which wrap), every heater on and its command waking (« Réveil de la
+ * voiture… », Story 12.2), two-digit negative temperatures; then the
  * battery level lost (« Hors ligne »).
  *
  * A guard, not a proof: desktop WebKit, not iPadOS 16.6, no SF Pro.
@@ -53,15 +54,28 @@ vi.mock("@hakit/core", () => {
         state = "on";
       if (role === "niveau_de_batterie" && hass.heroLost) state = "unavailable";
       if (state === undefined) return null;
+      const options: Record<string, string[]> = {
+        chauffage_du_siege_avant_gauche: ["off", "low", "medium", "high"],
+        siege_chauffant_avant_droit: ["off", "low", "medium", "high"],
+        volant_chauffant: ["off", "low", "high"],
+      };
       return {
         state,
         last_changed: "2026-11-28T21:42:00Z",
         last_updated: "2026-11-28T21:42:00Z",
-        attributes: role === "climatisation" ? { temperature: 28 } : {},
+        attributes:
+          role === "climatisation"
+            ? { temperature: 28, hvac_modes: ["off", "heat_cool"] }
+            : role in options
+              ? { options: options[role] }
+              : {},
+        // Story 12.2: the cabin commands call entity.service.* (no-ops).
+        service: new Proxy({}, { get: () => () => Promise.resolve() }),
       };
     },
     useHass: (selector: (s: { connectionStatus: string }) => unknown) =>
       selector({ connectionStatus: hass.connection }),
+    useService: () => new Proxy({}, { get: () => () => Promise.resolve() }),
   };
 });
 
@@ -118,6 +132,11 @@ describe("TeslaDetail — fits 1024×748 with the maximum known content (WebKit)
       ),
     ).toHaveLength(2);
     expect(getByText(/Endormie · depuis .* · hors de la maison/)).toBeTruthy();
+    // 12.2: the longest command status, on the defrost button.
+    act(() => {
+      getAllByText("Dégivrage")[0].closest("button")!.click();
+    });
+    expect(getAllByText("Réveil de la voiture…").length).toBeGreaterThan(0);
     await settle();
     console.info(
       [

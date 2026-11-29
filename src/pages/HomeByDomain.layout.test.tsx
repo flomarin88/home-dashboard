@@ -45,13 +45,15 @@ const hass = vi.hoisted(() => ({
 
 vi.mock("@hakit/core", () => {
   const last_changed = "2026-11-27T08:15:00Z";
+  const noop = () => Promise.resolve();
   const entity = (state: string, attributes: Record<string, unknown> = {}) => ({
     state,
     last_changed,
     last_updated: last_changed,
     attributes,
+    // Story 12.2: the Tesla controls call entity.service.* (no-ops here).
+    service: new Proxy({}, { get: () => noop }),
   });
-  const noop = () => Promise.resolve();
   // The Tesla at its highest / widest (Story 12.1): asleep (the longest
   // freshness text), a door, a window and the trunk open (« +2 »), 100 %.
   const tesla = (id: string): string | undefined => {
@@ -70,6 +72,7 @@ vi.mock("@hakit/core", () => {
       temperature_interieure: "-12.5",
       temperature_exterieure: "-18.5",
       verrou: "locked",
+      climatisation: "off",
       coffre: "open",
       coffre_avant: "closed",
       portiere_avant_conducteur: "on",
@@ -175,6 +178,7 @@ vi.mock("../nutriclaude", () => ({
 }));
 
 import { HomeByDomain } from "./HomeByDomain";
+import { usePendingStore } from "../state/pending";
 import { KioskFrame } from "../test/kiosk-frame";
 import {
   expectInside,
@@ -295,8 +299,15 @@ function expectTeslaCardHolds(state: string): string {
   expect(card, `[${state}] Tesla card missing`).toBeTruthy();
   const column = document.querySelectorAll('[data-testid="home-col"]')[1];
   expect(column.firstElementChild?.querySelector("section")).toBe(card);
-  const body = card!.lastElementChild!;
-  const rows = [card!.firstElementChild!, ...Array.from(body.children)];
+  // 12.2: heading + info rows live in the navigation button; the climate
+  // row is its sibling, last in the card.
+  const nav = card!.querySelector(":scope > button")!;
+  const body = nav.lastElementChild!;
+  const rows = [
+    nav.firstElementChild!,
+    ...Array.from(body.children),
+    card!.lastElementChild!,
+  ];
   expect(rows.length, `[${state}] Tesla rows`).toBeGreaterThanOrEqual(5);
   const spare = expectInside(card!, rows, `[${state}] Tesla`);
   // The ellipsised spans (km, charge line, cabin line) must not be cut:
@@ -317,7 +328,19 @@ function expectTeslaCardHolds(state: string): string {
       `« ${span.textContent} » ${range.getBoundingClientRect().width.toFixed(0)}px`,
     );
   }
-  return `[${state}] Tesla card ${card!.getBoundingClientRect().height.toFixed(1)}px high, ${spare.right.toFixed(1)}px spare on the right; natural widths: ${natural.join(", ")}`;
+  // 12.2: the climate row's minimum width (fixed controls + gaps + the
+  // status text at its natural width) — the figure 13.3 (292px) will need.
+  const row = card!.lastElementChild as HTMLElement;
+  const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+  let minRow = gap * (row.children.length - 1);
+  for (const child of Array.from(row.children) as HTMLElement[]) {
+    if (child.classList.contains("flex-1")) {
+      const r = document.createRange();
+      r.selectNodeContents(child);
+      minRow += r.getBoundingClientRect().width;
+    } else minRow += child.getBoundingClientRect().width;
+  }
+  return `[${state}] Tesla card ${card!.getBoundingClientRect().height.toFixed(1)}px high, ${spare.right.toFixed(1)}px spare on the right; natural widths: ${natural.join(", ")}; climate row needs ${minRow.toFixed(0)}px`;
 }
 
 /**
@@ -414,6 +437,39 @@ function expectRoomRowsFitWidth(
 }
 
 describe("HomeByDomain — fits 1024×748 with the maximum known content (WebKit)", () => {
+  it("Tesla waking (« Réveil de la voiture… » after « Lancer »): the climate row fits", async () => {
+    const { getByRole, getByText } = render(<Home />);
+    getByRole("button", { name: /^Lancer la clim à/ }).click();
+    await settle();
+    expect(getByText("Réveil de la voiture…")).toBeTruthy();
+    expect(getByRole("button", { name: "Arrêter la clim" })).toBeTruthy();
+    console.info(
+      [
+        ...expectFitsHeight("tesla waking"),
+        expectTeslaCardHolds("tesla waking"),
+      ].join("\n"),
+    );
+  });
+
+  it("Tesla timed out (« Voiture injoignable », bold): the climate row fits", async () => {
+    const { getByRole, findByText } = render(<Home />);
+    getByRole("button", { name: /^Lancer la clim à/ }).click();
+    await settle();
+    // Expire the in-flight intent: the optimistic hook's deadline fires now.
+    const id = "climate.parking_tesla_climatisation";
+    usePendingStore.setState((st) => ({
+      byId: { ...st.byId, [id]: { ...st.byId[id], expiresAt: Date.now() - 1 } },
+    }));
+    expect(await findByText("Voiture injoignable")).toBeTruthy();
+    await settle();
+    console.info(
+      [
+        ...expectFitsHeight("tesla timed out"),
+        expectTeslaCardHolds("tesla timed out"),
+      ].join("\n"),
+    );
+  });
+
   it("Tesla « Démarrage de la charge » fits its row", async () => {
     hass.tesla = "starting";
     const { getByText } = render(<Home />);

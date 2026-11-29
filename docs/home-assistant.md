@@ -743,6 +743,28 @@ dans 12.1, et le déverrouillage ne sera jamais proposé (12.4 ne fera que verro
 écran mural partagé, à portée d'enfants, sans undo possible. Réservés à plus tard : le bouton
 « réveiller » (12.2), l'interrupteur de recharge et l'écriture de la limite (12.3).
 
+### Commandes de l'habitacle (Story 12.2)
+
+Le kiosque **commande** la climatisation, le dégivrage, les sièges avant et le volant chauffants
+(services HA uniquement, AD-4) :
+
+| Geste                   | Service                                                                                                                                                                 |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| « Lancer la clim à N° » | `climate.set_temperature` avec `temperature: N` **et** `hvac_mode` (premier mode non `off` de `hvac_modes`, sinon `heat_cool`) : **un seul appel**, donc un seul réveil |
+| « Arrêter la clim »     | `climate.set_hvac_mode: off`                                                                                                                                            |
+| −/+ clim en marche      | `climate.set_temperature` (regroupé, 500 ms) ; **clim arrêtée, rien n'est envoyé**                                                                                      |
+| Dégivrage               | `switch.turn_on` / `turn_off` sur `switch.parking_tesla_degivrage`                                                                                                      |
+| Sièges, volant          | `select.select_option` (options lues dans l'attribut `options`)                                                                                                         |
+
+Une commande sur une voiture **endormie** la réveille d'abord (10 à 30 s annoncés). Pendant ce
+temps, la commande affiche « Réveil de la voiture… », jamais un échec. Sans écho au bout de
+`TESLA_COMMAND_TIMEOUT_MS` (`src/config.ts`, **60 s provisoires**), elle revient à l'état confirmé
+et affiche « Voiture injoignable ».
+
+À relever (Task 0 de 12.2) : le délai réel jusqu'à l'écho sur voiture endormie (3 essais ; le pire
+× 2 remplacera les 60 s), le réveil automatique par l'intégration, les attributs de la clim
+(`hvac_modes`, `min_temp`, `max_temp`, `target_temp_step`) et les `options` des trois `select`.
+
 ### Sommeil (Task 0 de la story 12.1, à observer)
 
 - La **sentinelle** (`switch.parking_tesla_mode_sentinelle`, `on` aujourd'hui) empêche la voiture

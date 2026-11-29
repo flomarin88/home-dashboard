@@ -1,6 +1,14 @@
 import { describe, it, expect, vi } from "vitest";
 import type { HassEntityWithService } from "@hakit/core";
-import { lightModel, vacuumModel, climateModel } from "./control-model";
+import {
+  lightModel,
+  vacuumModel,
+  climateModel,
+  makeTeslaClimateModel,
+  teslaSwitchModel,
+  teslaSelectModel,
+} from "./control-model";
+import { TESLA_COMMAND_TIMEOUT_MS } from "../config";
 
 describe("lightModel (AD-5 / AD-4)", () => {
   it("converges when confirmed state equals the target", () => {
@@ -93,5 +101,73 @@ describe("climateModel (AD-5 / AD-4, Story 2.6)", () => {
     expect(setHvacMode).toHaveBeenCalledWith({
       serviceData: { hvac_mode: "off" },
     });
+  });
+});
+
+describe("Tesla models (Story 12.2, AD-19b)", () => {
+  it("all use the vehicle's own timeout, never another domain's", () => {
+    const climate = makeTeslaClimateModel(() => 21);
+    for (const m of [climate, teslaSwitchModel, teslaSelectModel]) {
+      expect(m.timeoutMs).toBe(TESLA_COMMAND_TIMEOUT_MS);
+    }
+    expect(TESLA_COMMAND_TIMEOUT_MS).not.toBe(climateModel.timeoutMs);
+    expect(TESLA_COMMAND_TIMEOUT_MS).not.toBe(lightModel.timeoutMs);
+  });
+
+  it("climate: starting sends ONE set_temperature carrying the setpoint AND the mode", () => {
+    const setTemperature = vi.fn();
+    const setHvacMode = vi.fn();
+    const entity = {
+      service: { setTemperature, setHvacMode },
+    } as unknown as HassEntityWithService<"climate">;
+    let setpoint = 21;
+    const model = makeTeslaClimateModel(() => setpoint);
+    setpoint = 22.5; // read at send time, not at model creation
+    model.apply(entity, "heat_cool");
+    expect(setTemperature).toHaveBeenCalledOnce();
+    expect(setTemperature).toHaveBeenCalledWith({
+      serviceData: { temperature: 22.5, hvac_mode: "heat_cool" },
+    });
+    expect(setHvacMode).not.toHaveBeenCalled();
+  });
+
+  it("climate: stopping is set_hvac_mode off; convergence is state equality", () => {
+    const setTemperature = vi.fn();
+    const setHvacMode = vi.fn();
+    const entity = {
+      service: { setTemperature, setHvacMode },
+    } as unknown as HassEntityWithService<"climate">;
+    const model = makeTeslaClimateModel(() => 21);
+    model.apply(entity, "off");
+    expect(setHvacMode).toHaveBeenCalledWith({
+      serviceData: { hvac_mode: "off" },
+    });
+    expect(setTemperature).not.toHaveBeenCalled();
+    expect(model.isConverged("heat_cool", "heat_cool")).toBe(true);
+    expect(model.isConverged("heat_cool", "off")).toBe(false);
+  });
+
+  it("switch (defrost): turn_on / turn_off", () => {
+    const turnOn = vi.fn();
+    const turnOff = vi.fn();
+    const entity = {
+      service: { turnOn, turnOff },
+    } as unknown as HassEntityWithService<"switch">;
+    teslaSwitchModel.apply(entity, "on");
+    teslaSwitchModel.apply(entity, "off");
+    expect(turnOn).toHaveBeenCalledOnce();
+    expect(turnOff).toHaveBeenCalledOnce();
+  });
+
+  it("select (seats, wheel): select_option with the chosen option", () => {
+    const selectOption = vi.fn();
+    const entity = {
+      service: { selectOption },
+    } as unknown as HassEntityWithService<"select">;
+    teslaSelectModel.apply(entity, "medium");
+    expect(selectOption).toHaveBeenCalledWith({
+      serviceData: { option: "medium" },
+    });
+    expect(teslaSelectModel.isConverged("medium", "medium")).toBe(true);
   });
 });
