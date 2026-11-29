@@ -13,12 +13,13 @@ import {
 import {
   makeTeslaClimateModel,
   teslaNumberModel,
+  teslaLockModel,
   teslaSelectModel,
   teslaSwitchModel,
   type TeslaClimateTarget,
 } from "../state/control-model";
 import { clampSetpoint, parseTemp } from "./climate-status";
-import { chargeAction, commandStatus } from "./tesla-format";
+import { chargeAction, commandStatus, lockGesture } from "./tesla-format";
 
 /** Default setpoint when HA has none yet (decision of the story, AC 4). */
 const DEFAULT_SETPOINT = 21;
@@ -88,6 +89,18 @@ export interface ChargeControl extends CommandState {
   run: () => void;
 }
 
+export interface LockControl extends CommandState {
+  /** The lock state to show (optimistic « locked » from the tap). */
+  readonly state: string | null;
+  /** Keep the button mounted (disabled) while the command waits. */
+  readonly showButton: boolean;
+  /** « Verrouiller » is offered (unlocked / open); never an unlock (FR-T5). */
+  readonly canLock: boolean;
+  /** « Verrouillage… » / « Verrou bloqué », in words. */
+  readonly note: string | null;
+  run: () => void;
+}
+
 export interface TeslaControls {
   readonly climate: ClimateControl;
   readonly defrost: SwitchControl;
@@ -98,6 +111,8 @@ export interface TeslaControls {
   readonly chargeLimit: ChargeLimitControl;
   readonly chargeCurrent: ChargeCurrentControl;
   readonly charge: ChargeControl;
+  /** Story 12.4 — lock ONLY, `/tesla` only (D1). */
+  readonly lock: LockControl;
 }
 
 /**
@@ -303,7 +318,26 @@ export function useTeslaControls({
     },
   };
 
+  // ── Lock (Story 12.4) — LOCK ONLY, by construction (FR-T5) ────────────
+  const lk = useOptimisticControl(t.lock as EntityName, teslaLockModel);
+  const gesture = lockGesture(lk.displayState);
+  const lockDisabled = offline || lk.isStale || lk.isPending;
+  const lock: LockControl = {
+    state: lk.displayState,
+    // Mounted while waiting too (disabled): the button must not vanish under
+    // the finger, nor take VoiceOver's focus with it (review P2-2).
+    showButton: gesture.canLock || lk.isPending,
+    canLock: gesture.canLock,
+    note: gesture.note,
+    status: commandStatus({ pending: lk.isPending, failed: lk.failed, asleep }),
+    disabled: lockDisabled,
+    run: () => {
+      if (!lockDisabled && gesture.canLock) lk.send("locked");
+    },
+  };
+
   return {
+    lock,
     climate,
     defrost,
     seatLeft: useSelectControl(t.seatLeft, asleep, offline),

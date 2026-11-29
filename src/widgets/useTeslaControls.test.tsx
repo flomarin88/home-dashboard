@@ -9,6 +9,7 @@ const WHEEL = `select.${P}_volant_chauffant`;
 const LIMIT = `number.${P}_limite_de_recharge`;
 const CURRENT = `number.${P}_courant_de_recharge`;
 const CHARGE = `switch.${P}_recharge`;
+const LOCK = `lock.${P}_verrou`;
 
 const ha = vi.hoisted(() => ({
   connectionStatus: "connected" as string,
@@ -47,6 +48,9 @@ const spies = () => ({
   turnOff: vi.fn(),
   selectOption: vi.fn(),
   setValue: vi.fn(),
+  lock: vi.fn(),
+  unlock: vi.fn(),
+  open: vi.fn(),
 });
 
 beforeEach(() => {
@@ -61,6 +65,7 @@ beforeEach(() => {
     [LIMIT]: "80",
     [CURRENT]: "16",
     [CHARGE]: "off",
+    [LOCK]: "unlocked",
   };
   ha.attrs = {
     [CLIMATE]: {
@@ -83,6 +88,7 @@ beforeEach(() => {
     [LIMIT]: spies(),
     [CURRENT]: spies(),
     [CHARGE]: spies(),
+    [LOCK]: spies(),
   };
   ha.climateSvc.setTemperature.mockClear();
 });
@@ -469,5 +475,53 @@ describe("useTeslaControls — charge, review fixes (Story 12.3)", () => {
     rerender();
     expect(result.current.chargeCurrent.status).toBeNull();
     expect(result.current.chargeCurrent.value).toBe(15);
+  });
+});
+
+describe("useTeslaControls — lock ONLY (Story 12.4, FR-T5)", () => {
+  it("unlocked: « Verrouiller » sends lock(), never unlock() or open()", () => {
+    const { result } = setup(false);
+    expect(result.current.lock.canLock).toBe(true);
+    act(() => result.current.lock.run());
+    expect(ha.svc[LOCK].lock).toHaveBeenCalledOnce();
+    expect(ha.svc[LOCK].unlock).not.toHaveBeenCalled();
+    expect(ha.svc[LOCK].open).not.toHaveBeenCalled();
+    expect(result.current.lock.canLock).toBe(false); // optimistic: locked
+  });
+
+  it("locked: no gesture, run() sends nothing", () => {
+    ha.states[LOCK] = "locked";
+    const { result } = setup(false);
+    expect(result.current.lock.canLock).toBe(false);
+    act(() => result.current.lock.run());
+    for (const fn of Object.values(ha.svc[LOCK]))
+      expect(fn).not.toHaveBeenCalled();
+  });
+
+  it("asleep: « Réveil de la voiture… », blocked while waiting; « Voiture injoignable » after", () => {
+    const { result } = setup(true);
+    act(() => result.current.lock.run());
+    expect(result.current.lock.status).toBe("Réveil de la voiture…");
+    expect(result.current.lock.disabled).toBe(true);
+    act(() => vi.advanceTimersByTime(TESLA_COMMAND_TIMEOUT_MS + 1));
+    expect(result.current.lock.status).toBe("Voiture injoignable");
+    expect(result.current.lock.canLock).toBe(true); // back to unlocked
+  });
+
+  it("« locking » is not a failure: it stays in flight past the timeout", () => {
+    const { result, rerender } = setup(false);
+    act(() => result.current.lock.run());
+    ha.states[LOCK] = "locking";
+    rerender({ a: false, o: false });
+    act(() => vi.advanceTimersByTime(TESLA_COMMAND_TIMEOUT_MS + 1));
+    expect(result.current.lock.status).not.toBe("Voiture injoignable");
+    expect(result.current.lock.note).toBe("Verrouillage…");
+  });
+
+  it("offline: nothing is sent", () => {
+    const { result } = setup(false, true);
+    expect(result.current.lock.disabled).toBe(true);
+    act(() => result.current.lock.run());
+    expect(ha.svc[LOCK].lock).not.toHaveBeenCalled();
   });
 });

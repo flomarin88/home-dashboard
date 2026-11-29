@@ -29,8 +29,9 @@ import {
 
 /**
  * /tesla (Stories 12.1, 12.2, UX-DR33) — three cards. Recharge and État are
- * READ-ONLY text (nothing looks like a switch, Nielsen 4; the charge
- * controls arrive with 12.3). Habitacle is COMMANDABLE since 12.2: setpoint
+ * text, except two gestures: the charge controls (12.3) and, in État,
+ * « Verrouiller » when the car is unlocked — LOCK ONLY, never unlock (12.4,
+ * FR-T5). Habitacle is COMMANDABLE since 12.2: setpoint
  * −/+ with « Lancer la clim à N° » / « Arrêter la clim », defrost, seats and
  * wheel in words — all visible (Nielsen 6), each command saying « Réveil de
  * la voiture… » / « Voiture injoignable » (AD-19b), rules shared with the
@@ -306,7 +307,39 @@ export function TeslaDetailContent() {
 
         <SectionCard title="État" icon={<CarIcon />} stale={t.offline}>
           <div className="flex flex-col gap-2">
-            <Row label="Verrou">{lockLabel(t.lock)}</Row>
+            <Row label="Verrou">
+              {c.lock.note ?? lockLabel(c.lock.state ?? t.lock)}
+            </Row>
+            {/* Story 12.4: LOCK only, never unlock (FR-T5), and only when
+                the car is unlocked. */}
+            {c.lock.showButton ? (
+              <>
+                {t.lock === "open" || t.doors.some((d) => d.state === "on") ? (
+                  <p className="text-meta text-text-muted">
+                    Une portière est ouverte : la voiture peut refuser
+                  </p>
+                ) : null}
+                {/* A stable live region: mounted empty, then filled, so
+                    VoiceOver announces the change (review P2-2). */}
+                <p role="status" className="text-label font-semibold">
+                  {c.lock.status}
+                </p>
+                <button
+                  type="button"
+                  disabled={c.lock.disabled}
+                  onClick={c.lock.run}
+                  className="inline-flex h-[52px] items-center justify-center rounded-md border border-tile-border bg-tile-fill px-3 text-label font-semibold text-text disabled:opacity-40"
+                >
+                  Verrouiller
+                </button>
+              </>
+            ) : c.lock.status ? (
+              <CommandLabel
+                label="Verrouillage"
+                state=""
+                status={c.lock.status}
+              />
+            ) : null}
             <Row label="Sentinelle">
               {onOffLabel(t.sentry, "Active", "Inactive")}
             </Row>

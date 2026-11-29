@@ -8,6 +8,7 @@ import {
   teslaSwitchModel,
   teslaSelectModel,
   teslaNumberModel,
+  teslaLockModel,
 } from "./control-model";
 import { TESLA_COMMAND_TIMEOUT_MS } from "../config";
 
@@ -189,5 +190,33 @@ describe("teslaNumberModel (Story 12.3)", () => {
     teslaNumberModel.apply(entity, "12");
     expect(setValue).toHaveBeenCalledWith({ serviceData: { value: "12" } });
     expect(teslaNumberModel.timeoutMs).toBe(TESLA_COMMAND_TIMEOUT_MS);
+  });
+});
+
+describe("teslaLockModel (Story 12.4, FR-T5) — lock ONLY", () => {
+  it("apply calls lock() and NEVER unlock() or open()", () => {
+    const lock = vi.fn();
+    const unlock = vi.fn();
+    const open = vi.fn();
+    const entity = {
+      service: { lock, unlock, open },
+    } as unknown as HassEntityWithService<"lock">;
+    teslaLockModel.apply(entity, "locked");
+    expect(lock).toHaveBeenCalledOnce();
+    expect(unlock).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it("« locking » is transitional (a slow lock is not a failure), the vehicle's timeout", () => {
+    expect(teslaLockModel.isTransitional?.("locking")).toBe(true);
+    expect(teslaLockModel.isTransitional?.("unlocked")).toBe(false);
+    expect(teslaLockModel.isConverged("locked", "locked")).toBe(true);
+    expect(teslaLockModel.isConverged("locked", "unlocked")).toBe(false);
+    expect(teslaLockModel.timeoutMs).toBe(TESLA_COMMAND_TIMEOUT_MS);
+  });
+
+  it("its only target is « locked » (enforced by the type)", () => {
+    // @ts-expect-error — "unlocked" is not a target of this model, by construction.
+    teslaLockModel.isConverged("unlocked", "unlocked");
   });
 });

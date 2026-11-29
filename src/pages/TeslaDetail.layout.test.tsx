@@ -86,6 +86,7 @@ vi.mock("@hakit/core", () => {
 });
 
 import { TeslaDetailContent } from "./TeslaDetail";
+import { usePendingStore } from "../state/pending";
 import { KioskFrame } from "../test/kiosk-frame";
 import {
   expectHeaderFits,
@@ -146,7 +147,40 @@ describe("TeslaDetail — fits 1024×748 with the maximum known content (WebKit)
     act(() => {
       getAllByText("Arrêter la charge")[0].closest("button")!.click();
     });
-    expect(getAllByText("Réveil de la voiture…").length).toBe(2);
+    // 12.4: « Verrouiller » (unlocked, doors open → the warning) waking too.
+    expect(
+      getAllByText("Une portière est ouverte : la voiture peut refuser"),
+    ).toHaveLength(1);
+    // The État card at ITS highest: warning + « Verrouiller » (before the tap).
+    console.info(
+      [expectStageFits("before lock"), ...expectCardsHold("before lock")].join(
+        "\n",
+      ),
+    );
+    act(() => {
+      getAllByText("Verrouiller")[0].closest("button")!.click();
+    });
+    expect(getAllByText("Réveil de la voiture…").length).toBe(3);
+    // The État card at its TALLEST: the lock command timed out — warning +
+    // « Voiture injoignable » + the button again (review 12.4, AC 7).
+    const lockId = "lock.parking_tesla_verrou";
+    act(() => {
+      usePendingStore.setState((st) => ({
+        byId: {
+          ...st.byId,
+          [lockId]: { ...st.byId[lockId], expiresAt: Date.now() - 1 },
+        },
+      }));
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(getAllByText("Voiture injoignable").length).toBeGreaterThan(0);
+    await settle();
+    console.info(
+      [
+        expectStageFits("lock timed out"),
+        ...expectCardsHold("lock timed out"),
+      ].join("\n"),
+    );
     await settle();
     console.info(
       [

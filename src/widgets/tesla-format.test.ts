@@ -17,6 +17,7 @@ import {
   spokenTesla,
   commandStatus,
   chargeAction,
+  lockGesture,
 } from "./tesla-format";
 
 // TZ pinned to Europe/Paris (vitest.config.ts).
@@ -301,5 +302,32 @@ describe("chargeAction (Story 12.3, D3)", () => {
         action: null,
         reason: null,
       });
+  });
+});
+
+describe("lockGesture (Story 12.4, FR-T5)", () => {
+  it("unlocked or open → « Verrouiller » offered", () => {
+    expect(lockGesture("unlocked")).toEqual({ canLock: true, note: null });
+    expect(lockGesture("open")).toEqual({ canLock: true, note: null });
+  });
+
+  it("locked → no gesture at all (never an unlock)", () => {
+    expect(lockGesture("locked")).toEqual({ canLock: false, note: null });
+  });
+
+  it("locking / jammed in words, no gesture", () => {
+    expect(lockGesture("locking")).toEqual({
+      canLock: false,
+      note: "Verrouillage…",
+    });
+    expect(lockGesture("jammed")).toEqual({
+      canLock: false,
+      note: "Verrou bloqué",
+    });
+  });
+
+  it("unknown → nothing", () => {
+    for (const s of ["unavailable", "unknown", "unlocking", null])
+      expect(lockGesture(s)).toEqual({ canLock: false, note: null });
   });
 });

@@ -789,6 +789,22 @@ restent **non mappés** (FR-T5).
 États, filtre `parking_tesla`, entités désactivées de l'intégration comprises) ; une fois l'id et
 son format connus, la carte Recharge l'affichera en lecture.
 
+### Verrouiller — jamais déverrouiller (Story 12.4)
+
+Sur la carte État de `/tesla` seulement : quand `lock.parking_tesla_verrou` est `unlocked` (ou
+`open`), un bouton **« Verrouiller »** (`lock.lock`). Verrouillée : aucun geste. `locking` →
+« Verrouillage… » (pas un échec), `jammed` → « Verrou bloqué ». Une portière ouverte n'empêche pas
+le geste mais l'avertissement « la voiture peut refuser » s'affiche. Même flux que 12.2 (réveil,
+« Voiture injoignable », bouton bloqué pendant l'attente). L'alerte « Non verrouillée » de l'accueil
+mène à cette page.
+
+**Aucun chemin de déverrouillage (FR-T5)**, gardé à deux niveaux : le modèle de commande n'admet
+que la cible « verrouillé » (`teslaLockModel` ; l'élargir fait échouer `npm run typecheck`), et un
+test (`src/state/no-unlock.test.ts`) lit toutes les sources de l'app et échoue sur tout mot
+`unlock`, tout accès `.open`, toute poignée `useService("lock")` ou accès calculé à un service.
+Ce n'est **pas** une impossibilité absolue : l'entité verrou de HA expose `unlock` et `open`, et le
+jeton HA peut les appeler ; c'est une **détection** qui empêche de livrer un tel appel par erreur.
+
 ### Sommeil (Task 0 de la story 12.1, à observer)
 
 - La **sentinelle** (`switch.parking_tesla_mode_sentinelle`, `on` aujourd'hui) empêche la voiture

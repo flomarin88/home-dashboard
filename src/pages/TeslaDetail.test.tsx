@@ -15,6 +15,9 @@ const ha = vi.hoisted(() => ({
     turnOff: vi.fn(),
     selectOption: vi.fn(),
     setValue: vi.fn(),
+    lock: vi.fn(),
+    unlock: vi.fn(),
+    open: vi.fn(),
   },
 }));
 
@@ -156,8 +159,66 @@ describe("TeslaDetail (Story 12.1, UX-DR33) — read-only", () => {
     expect(row("État", "Emplacement")).toBe("À la maison");
   });
 
-  it("État stays read-only: no button in it (12.4 later)", () => {
+  it("État, locked: no gesture at all (12.4)", () => {
     page();
+    expect(within(card("État")).queryAllByRole("button")).toHaveLength(0);
+  });
+
+  it("État, unlocked: the ONLY gesture is « Verrouiller », which locks (FR-T5)", () => {
+    ha.states[`lock.${P}_verrou`] = "unlocked";
+    page();
+    const buttons = within(card("État")).getAllByRole("button");
+    expect(buttons.map((b) => b.textContent)).toEqual(["Verrouiller"]);
+    fireEvent.click(buttons[0]);
+    expect(ha.svc.lock).toHaveBeenCalledOnce();
+    expect(ha.svc.unlock).not.toHaveBeenCalled();
+    expect(ha.svc.open).not.toHaveBeenCalled();
+  });
+
+  it("État, unlocked with a door open: the warning reads above the button (D2)", () => {
+    ha.states[`lock.${P}_verrou`] = "unlocked";
+    ha.states[B("portiere_avant_conducteur")] = "on";
+    page();
+    expect(
+      within(card("État")).getByText(
+        "Une portière est ouverte : la voiture peut refuser",
+      ),
+    ).toBeTruthy();
+    expect(
+      within(card("État")).getByRole("button", { name: "Verrouiller" }),
+    ).toBeTruthy();
+  });
+
+  it("État, tap: « Verrouillée » at once, the button stays (disabled) while waiting (review 12.4)", () => {
+    ha.states[`lock.${P}_verrou`] = "unlocked";
+    ha.states[B("statut")] = "off";
+    page();
+    fireEvent.click(
+      within(card("État")).getByRole("button", { name: "Verrouiller" }),
+    );
+    expect(row("État", "Verrou")).toBe("Verrouillée");
+    expect(
+      within(card("État")).getByRole("button", { name: "Verrouiller" }),
+    ).toBeDisabled();
+    expect(within(card("État")).getByRole("status").textContent).toBe(
+      "Réveil de la voiture…",
+    );
+  });
+
+  it("État, lock state « open »: the warning reads even with the doors shut (P2-5)", () => {
+    ha.states[`lock.${P}_verrou`] = "open";
+    page();
+    expect(
+      within(card("État")).getByText(
+        "Une portière est ouverte : la voiture peut refuser",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("État, jammed: « Verrou bloqué » in words, no gesture", () => {
+    ha.states[`lock.${P}_verrou`] = "jammed";
+    page();
+    expect(row("État", "Verrou")).toBe("Verrou bloqué");
     expect(within(card("État")).queryAllByRole("button")).toHaveLength(0);
   });
 

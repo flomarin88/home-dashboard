@@ -280,3 +280,19 @@ export function chargeAction({
   if (state === "stopped") return { action: "start", reason: null };
   return { action: null, reason: null };
 }
+
+/**
+ * The lock gesture (Story 12.4, FR-T5): « Verrouiller » only when the car is
+ * unlocked (or a door is open at the latch); never anything that unlocks.
+ * `locking` and `jammed` read in words, without a gesture.
+ */
+export function lockGesture(state: State): {
+  canLock: boolean;
+  note: string | null;
+} {
+  if (state === "unlocked" || state === "open")
+    return { canLock: true, note: null };
+  if (state === "locking") return { canLock: false, note: "Verrouillage…" };
+  if (state === "jammed") return { canLock: false, note: "Verrou bloqué" };
+  return { canLock: false, note: null };
+}

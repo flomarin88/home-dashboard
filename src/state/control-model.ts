@@ -164,3 +164,21 @@ export const teslaNumberModel: ControlModel<"number", string> = {
     // HA coerces the value itself (`vol.Coerce(float)`); @hakit types it as text.
     entity.service.setValue({ serviceData: { value: target } }),
 };
+
+/**
+ * Tesla lock — LOCK ONLY (Story 12.4, FR-T5). The kiosk is a shared wall
+ * screen within children's reach: it may lock the car, never unlock or open
+ * it. The model's only target is `"locked"` (a wider type fails `npm run
+ * typecheck`, see `control-model.type-check.ts`) and `apply` calls `lock()`
+ * only. That does NOT make unlocking impossible — HA's lock entity still
+ * exposes `unlock` / `open` — so `no-unlock.test.ts` reads every source and
+ * fails on any unlock / open token (detection, level 3). `locking` is
+ * transitional: a slow lock is not a failure.
+ */
+export const teslaLockModel: ControlModel<"lock", "locked"> = {
+  domain: "lock",
+  timeoutMs: TESLA_COMMAND_TIMEOUT_MS,
+  isConverged: (target, state) => state === target,
+  isTransitional: (state) => state === "locking",
+  apply: (entity) => entity.service.lock(),
+};
