@@ -9,6 +9,7 @@ import {
   teslaSelectModel,
   teslaNumberModel,
   teslaLockModel,
+  automationModel,
 } from "./control-model";
 import { TESLA_COMMAND_TIMEOUT_MS } from "../config";
 
@@ -218,5 +219,32 @@ describe("teslaLockModel (Story 12.4, FR-T5) — lock ONLY", () => {
   it("its only target is « locked » (enforced by the type)", () => {
     // @ts-expect-error — "unlocked" is not a target of this model, by construction.
     teslaLockModel.isConverged("unlocked", "unlocked");
+  });
+});
+
+describe("automationModel (Story 13.3, FR-H3)", () => {
+  it("converges on plain state equality, no transitional state", () => {
+    expect(automationModel.isConverged("off", "off")).toBe(true);
+    expect(automationModel.isConverged("off", "on")).toBe(false);
+    expect(automationModel.isTransitional).toBeUndefined();
+  });
+
+  it("waits like a local domain (5 s): HA flips an automation at once", () => {
+    expect(automationModel.timeoutMs).toBe(5000);
+  });
+
+  it("suspends with turn_off and resumes with turn_on — never trigger (AD-4)", () => {
+    const turnOn = vi.fn();
+    const turnOff = vi.fn();
+    const trigger = vi.fn();
+    const entity = {
+      service: { turnOn, turnOff, trigger },
+    } as unknown as HassEntityWithService<"automation">;
+    automationModel.apply(entity, "off");
+    expect(turnOff).toHaveBeenCalledTimes(1);
+    expect(turnOn).not.toHaveBeenCalled();
+    automationModel.apply(entity, "on");
+    expect(turnOn).toHaveBeenCalledTimes(1);
+    expect(trigger).not.toHaveBeenCalled();
   });
 });

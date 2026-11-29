@@ -8,6 +8,7 @@ import { batteryColorClass, parseBattery } from "./vacuum-status";
 import {
   chargeLine,
   chargingLabel,
+  chargingLabelShort,
   freshnessLabel,
   formatTemp,
   isPlugged,
@@ -38,13 +39,23 @@ import { useTesla } from "./useTesla";
  * Only the battery level decides « Hors ligne » (AD-6): a field without
  * object, like the charge end when not charging, must never darken the card.
  * VoiceOver reads the whole card through its name (`spokenTesla`).
+ *
+ * `narrow` (Story 13.3, D1): the 292px right column of the 3-column home.
+ * The climate row (362 to 397px wide) splits in two, as in mock v3: the status
+ * and − / setpoint / +, then « Lancer la clim à N° » across the card.
  */
-export function TeslaCard() {
+export function TeslaCard({ narrow = false }: { narrow?: boolean }) {
   const navigate = useNavigate();
   const t = useTesla();
   const level = parseBattery(t.hero.value);
   const km = roundKm(t.range);
-  const freshness = freshnessLabel(t.status, t.statusSince);
+  // Narrow (13.3): « Endormie » without its time — beside the alert, the full
+  // « Endormie · depuis HH:MM » (143px) would pass the 292px card; `/tesla`
+  // keeps it.
+  const freshness = freshnessLabel(
+    t.status,
+    narrow ? undefined : t.statusSince,
+  );
   const alert = teslaAlert({
     lock: t.lock,
     doors: t.doors.map((d) => d.state),
@@ -94,7 +105,11 @@ export function TeslaCard() {
         )}
         footer={
           loading ? null : (
-            <ClimateRow climate={controls.climate} inside={t.insideTemp} />
+            <ClimateRow
+              climate={controls.climate}
+              inside={t.insideTemp}
+              narrow={narrow}
+            />
           )
         }
         right={
@@ -108,7 +123,7 @@ export function TeslaCard() {
               </span>
             ) : null}
             {t.offline ? (
-              <OfflinePill since={t.hero.since} />
+              <OfflinePill since={t.hero.since} compact={narrow} />
             ) : freshness ? (
               <span className="text-text-muted">{freshness}</span>
             ) : null}
@@ -131,8 +146,16 @@ export function TeslaCard() {
               <span
                 className={`inline-flex shrink-0 items-center gap-1 text-label font-semibold ${chargingClass(t.chargingState)}`}
               >
-                {isPlugged(t.chargingState) ? <PlugIcon /> : null}
-                {chargingLabel(t.chargingState)}
+                {/* Narrow (13.3): no plug beside « Sans courant » — 4px short
+                    for the km otherwise; the amber words say « plugged, no
+                    power » on their own. */}
+                {isPlugged(t.chargingState) &&
+                !(narrow && t.chargingState === "no_power") ? (
+                  <PlugIcon />
+                ) : null}
+                {narrow
+                  ? chargingLabelShort(t.chargingState)
+                  : chargingLabel(t.chargingState)}
               </span>
             </div>
             <div aria-hidden className="relative h-3 rounded-full bg-white/12">
@@ -169,16 +192,81 @@ export function TeslaCard() {
  * (« Réveil de la voiture… », « Voiture injoignable ») — then − setpoint + and
  * « Lancer » / « Arrêter ». Siblings of the navigation button: tapping them
  * never opens `/tesla`. 48px targets (NFR2).
+ *
+ * `narrow` (13.3, D1): two lines. The status may wrap on two lines beside the
+ * −/+ (never truncated: « Réveil de la voiture… » must stay readable), the
+ * thermometer is dropped to give it room, and the launch button spans the card.
  */
 function ClimateRow({
   climate,
   inside,
+  narrow,
 }: {
   climate: ClimateControl;
   inside: string | null;
+  narrow: boolean;
 }) {
   const step =
     "inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-md border border-tile-border bg-tile-fill text-title font-semibold text-text disabled:opacity-40";
+  const statusClass =
+    climate.status === "Voiture injoignable"
+      ? "font-semibold text-security-alert"
+      : "text-text-muted";
+  const statusText = climate.status ?? `Dedans ${formatTemp(inside)}`;
+  const minus = (
+    <button
+      type="button"
+      aria-label="Baisser la consigne"
+      disabled={climate.disabled}
+      onClick={() => climate.bump(-1)}
+      className={step}
+    >
+      −
+    </button>
+  );
+  const setpoint = (
+    <span className="w-12 shrink-0 text-center text-title font-semibold tabular-nums text-accent-climate">
+      {`${climate.setpoint}°`}
+    </span>
+  );
+  const plus = (
+    <button
+      type="button"
+      aria-label="Monter la consigne"
+      disabled={climate.disabled}
+      onClick={() => climate.bump(1)}
+      className={step}
+    >
+      +
+    </button>
+  );
+  const launchLabel = climate.on
+    ? "Arrêter la clim"
+    : `Lancer la clim à ${climate.setpoint}°`;
+  if (narrow)
+    return (
+      <div className="mt-2 flex flex-col gap-2 border-t border-tile-border pt-2">
+        <div className="flex items-center gap-2">
+          <span
+            role="status"
+            className={`min-w-0 flex-1 text-meta leading-tight tabular-nums ${statusClass}`}
+          >
+            {statusText}
+          </span>
+          {minus}
+          {setpoint}
+          {plus}
+        </div>
+        <button
+          type="button"
+          disabled={climate.disabled}
+          onClick={climate.on ? climate.stop : climate.launch}
+          className="inline-flex h-12 w-full items-center justify-center rounded-md border border-accent-climate/50 bg-accent-climate/15 px-4 text-label font-semibold text-text disabled:opacity-40"
+        >
+          {launchLabel}
+        </button>
+      </div>
+    );
   return (
     <div className="mt-2 flex items-center gap-2 border-t border-tile-border pt-2">
       <span className="shrink-0 text-text-muted">
@@ -186,40 +274,18 @@ function ClimateRow({
       </span>
       <span
         role="status"
-        className={`min-w-0 flex-1 truncate text-meta tabular-nums ${climate.status === "Voiture injoignable" ? "font-semibold text-security-alert" : "text-text-muted"}`}
+        className={`min-w-0 flex-1 truncate text-meta tabular-nums ${statusClass}`}
       >
-        {climate.status ?? `Dedans ${formatTemp(inside)}`}
+        {statusText}
       </span>
-      <button
-        type="button"
-        aria-label="Baisser la consigne"
-        disabled={climate.disabled}
-        onClick={() => climate.bump(-1)}
-        className={step}
-      >
-        −
-      </button>
-      <span className="w-12 shrink-0 text-center text-title font-semibold tabular-nums text-accent-climate">
-        {`${climate.setpoint}°`}
-      </span>
-      <button
-        type="button"
-        aria-label="Monter la consigne"
-        disabled={climate.disabled}
-        onClick={() => climate.bump(1)}
-        className={step}
-      >
-        +
-      </button>
+      {minus}
+      {setpoint}
+      {plus}
       <button
         type="button"
         disabled={climate.disabled}
         onClick={climate.on ? climate.stop : climate.launch}
-        aria-label={
-          climate.on
-            ? "Arrêter la clim"
-            : `Lancer la clim à ${climate.setpoint}°`
-        }
+        aria-label={launchLabel}
         className="inline-flex h-12 shrink-0 items-center justify-center rounded-md border border-accent-climate/50 bg-accent-climate/15 px-4 text-label font-semibold text-text disabled:opacity-40"
       >
         {climate.on ? "Arrêter" : "Lancer"}

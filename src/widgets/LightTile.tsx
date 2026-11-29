@@ -7,6 +7,7 @@ import {
 } from "./useLight";
 import { OfflinePill } from "../ui/OfflinePill";
 import { TileHeader } from "../ui/TileHeader";
+import { CompactTile } from "../ui/CompactTile";
 
 /**
  * LightTile (FR2/FR3, Story 2.3→2.4) — the bespoke light control tile. On/off by
@@ -16,9 +17,43 @@ import { TileHeader } from "../ui/TileHeader";
  * accent + glow signal "on"; the control rows dim + disable when off. An Elgato
  * Key Light is white-only → no RGB dots. Offline → non-interactive "Hors ligne"
  * tile (AD-6). Capability-driven: rows appear only per `supported_color_modes`.
+ *
+ * `compact` (Story 13.3, D1): the 292px right column of the 3-column home —
+ * name + state in words, a tap toggles. Intensity and temperature are not on
+ * the home in this layout: `/lumieres` (13.4) will carry them.
  */
-export function LightTile({ entry }: { entry: EntityEntry }) {
+export function LightTile({
+  entry,
+  compact = false,
+}: {
+  entry: EntityEntry;
+  compact?: boolean;
+}) {
   const c = useLight(entry);
+
+  if (compact) {
+    const status = c.isStale
+      ? "Hors ligne"
+      : !c.on
+        ? "Éteint"
+        : c.failed
+          ? "Échec"
+          : c.brightnessPct != null
+            ? `Allumé · ${c.brightnessPct} %`
+            : "Allumé";
+    return (
+      <CompactTile
+        domain="lights"
+        icon={<BulbIcon />}
+        title={c.label}
+        status={status}
+        stale={c.isStale}
+        lit={c.on && !c.isStale}
+        onClick={c.isStale ? undefined : c.toggle}
+        ariaLabel={`${c.label} : ${status.toLowerCase()}${c.isStale ? "" : c.on ? " — éteindre" : " — allumer"}`}
+      />
+    );
+  }
 
   if (c.isStale) {
     return (

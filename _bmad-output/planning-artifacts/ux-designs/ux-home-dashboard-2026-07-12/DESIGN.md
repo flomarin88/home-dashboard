@@ -181,6 +181,8 @@ components:
 > Reference mockups (Direction A): [`mockups/home-directions.html`](mockups/home-directions.html) (the home, chosen among 3 directions) · [`mockups/mock-room-detail.html`](mockups/mock-room-detail.html) (room detail). The spine wins over the mock on conflict.
 >
 > **Amendement (SCP 2026-11-27) :** la mise en page de l'accueil suit désormais la **direction B « par domaine »** — maquettes de référence dans [`../ux-home-dashboard-2026-11-26/`](../ux-home-dashboard-2026-11-26/UX-DELTA-ACCUEIL-B.md) (accueil v3 + pages de détail). L'identité visuelle Glass Gradient ci-dessous reste valable ; seuls la mise en page, quelques composants et deux tokens changent (UX-DR11, UX-DR34–40 dans `epics.md`).
+>
+> **Amendement (story 13.3, 2026-11-29, D1) :** dès que la config liste une scène ou une automatisation, l'accueil passe à **3 colonnes `312px · 1fr · 292px`** (le centre fait 344 px). La colonne droite à 292 px suit la maquette v3 : carte Tesla avec la clim sur deux lignes (état et − / consigne / +, puis « Lancer la clim à N° » sur toute la largeur), libellés de charge courts (« Sans courant », « Démarrage », « Chargée »), « Endormie » sans l'heure ; « Maison » en 2 colonnes de **tuiles compactes** (`CompactTile` : nom + état en mots, un seul bouton ; l'aspirateur ouvre sa page, la lumière s'allume ou s'éteint). Le centre : carte « Scènes » (au plus 6 boutons de 76 px, nom ≤ 20 caractères sur deux lignes) puis carte « Automatisations » (au plus 3 lignes, nom ≤ 20 caractères, pastille ≥ 44 px). Tant que la config est vide, l'accueil reste en 2 colonnes, inchangé.
 
 ## Brand & Style
 

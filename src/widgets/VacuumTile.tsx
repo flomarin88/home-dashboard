@@ -8,6 +8,7 @@ import { OfflinePill } from "../ui/OfflinePill";
 import { BatteryPill } from "../ui/BatteryPill";
 import { TileHeader } from "../ui/TileHeader";
 import { vacuumStatusLabel } from "./vacuum-status";
+import { CompactTile } from "../ui/CompactTile";
 
 /**
  * VacuumTile (FR10, UX-DR17) — the Roborock control cluster: status (icon +
@@ -22,8 +23,18 @@ import { vacuumStatusLabel } from "./vacuum-status";
  *    not `vacuum.start`; the button press is issued here while the optimistic
  *    display still tracks the vacuum converging to `cleaning`.
  * Offline → non-interactive "Hors ligne" (AD-6); a timed-out command → "Échec".
+ *
+ * `compact` (Story 13.3, D1): the 292px right column of the 3-column home —
+ * ONE button to `/aspirateur` (name + state in words), no actions: they stay
+ * on the page. The battery is on the page too (no room for it at ~125px).
  */
-export function VacuumTile({ entry }: { entry: EntityEntry }) {
+export function VacuumTile({
+  entry,
+  compact = false,
+}: {
+  entry: EntityEntry;
+  compact?: boolean;
+}) {
   const id = entry.entityId as EntityName;
   const buttonSvc = useService("button");
   const navigate = useNavigate();
@@ -35,6 +46,25 @@ export function VacuumTile({ entry }: { entry: EntityEntry }) {
   // Tapping the info area opens the detail page (Story 5.3); the action buttons
   // are siblings (not nested), so pressing them never navigates.
   const openDetail = () => navigate("/aspirateur");
+
+  if (compact) {
+    const label = isStale
+      ? "Hors ligne"
+      : failed
+        ? "Échec"
+        : vacuumStatusLabel(displayState);
+    return (
+      <CompactTile
+        domain="vacuum"
+        icon={<VacuumIcon />}
+        title="Aspirateur"
+        status={label}
+        stale={isStale}
+        onClick={openDetail}
+        ariaLabel={`Aspirateur : ${label.toLowerCase()} — ouvrir le détail`}
+      />
+    );
+  }
 
   if (isStale) {
     return (

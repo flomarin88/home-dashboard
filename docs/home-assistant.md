@@ -818,6 +818,59 @@ jeton HA peut les appeler ; c'est une **détection** qui empêche de livrer un t
   redémarrage, pas celle de l'endormissement ; et elle ne dit pas le jour (un sommeil qui traverse
   minuit lit « depuis 22:42 »).
 
+## Scènes & automatisations (Story 13.3)
+
+La colonne centrale de l'accueil et la page `/automatisations`. **Livrées avec une config vide**
+(décision de Florian, 2026-11-29) : tant que `SCENES` et `AUTOMATIONS` sont vides dans
+`src/entities/mapping.ts`, l'accueil reste en 2 colonnes. Une seule entrée le fait passer en 3
+colonnes (`312px · 1fr · 292px`), sans autre changement de code.
+
+### Remplir la config (Task 0 de la story 13.3)
+
+1. Dans HA : **Outils de développement → États**, filtrer `scene.`, `script.`, `automation.`.
+   Relever les `entity_id` à afficher.
+2. Pour chaque **scène** (≤ 6 sur l'accueil, dans l'ordre voulu ; les suivantes ne sont que sur
+   la page) : `entityId` (`scene.*` ou `script.*`), `label` (nom en langage naturel,
+   **≤ 20 caractères**), `icon` (`sun`, `moon`, `plate`, `film`, `door`, `home`, `star`, `snow`,
+   `camera`, `plane`), `description` (ce qu'elle fait, une phrase courte, affichée sur la page).
+3. Pour chaque **automatisation** (3 sur l'accueil, toutes sur la page) : `entityId`
+   (`automation.*`), `label` (**≤ 20 caractères**), `icon`, `description`.
+4. Une scène doit exposer `attributes.entity_id` (la liste des entités qu'elle touche) pour
+   avoir un « Annuler ». Une scène d'intégration (Hue, par exemple) peut ne pas l'exposer : elle
+   se lance, sans annulation.
+
+5. Retirer le test « ships EMPTY » de `src/entities/mapping.test.ts`, qui garde la livraison
+   vide et passera au rouge dès la première entrée.
+
+La limite compte des caractères, pas une largeur : un nom de 20 caractères en capitales peut
+encore être coupé. Écrire en minuscules, en mots courants.
+
+Un mauvais domaine (un `light.*` dans les scènes) ou un nom trop long **lève une erreur au
+démarrage en dev** et fait échouer `npm test` (`assertScenesConfig`) : les longueurs sont celles
+qui tiennent sans coupure, mesurées dans WebKit.
+
+### Contrat d'interface (⚠️ le code du dashboard en dépend)
+
+| Rôle                                      | Service(s) appelé(s)                                                                                                                                                                  | Lu dans l'état HA                                   |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| Scène (`scene.*`)                         | `scene.create` (photo avant, `scene_id: kiosque_avant_scene`, `snapshot_entities`), **attendu**, puis `scene.turn_on` ; « Annuler » = `scene.turn_on` sur `scene.kiosque_avant_scene` | `attributes.entity_id`                              |
+| Script lancé comme une scène (`script.*`) | `script.turn_on` (pas d'annulation)                                                                                                                                                   | `state`                                             |
+| Automatisation (`automation.*`)           | `automation.turn_off` (« Suspendre »), `automation.turn_on` (« Réactiver »)                                                                                                           | `state` (`on` / `off`), `attributes.last_triggered` |
+
+- La photo d'avant est une scène **temporaire** de HA : chaque lancement l'écrase, et elle
+  disparaît au redémarrage de HA (voulu). Elle est prise **avant** le lancement et l'app attend
+  la réponse de HA (`sendMessagePromise`) : HA traite les messages en parallèle, envoyer les deux
+  à la suite pourrait photographier l'état d'après.
+- `automation.turn_off` arrête aussi une exécution en cours (`stop_actions: true` par défaut
+  dans HA). C'est ce qu'attend un parent qui suspend.
+- **Jamais appelés** : `automation.trigger` (exécuter sans les conditions n'est pas un geste de
+  kiosque), `scene.apply`, `scene.reload`, `script.turn_off`, `automation.reload`.
+- **Pas de « prochaine exécution »** : une entité `automation.*` n'expose que `last_triggered`.
+  La ligne affiche « Dernière : 08:05 », « Dernière : hier 23:41 », « Dernière : 12 nov. » ou
+  « Jamais déclenchée » (décision D3). Aucun horaire n'est calculé dans l'app (AD-4).
+- Les créer et les modifier se fait dans HA ; le kiosque ne fait que lancer, suspendre et
+  réactiver.
+
 ## Caméras — Extérieur et direct (Story 4.2)
 
 Deux caméras **Reolink sur batterie**, « Entrée » et « Jardin », reliées à un **Home Hub Mini**

@@ -41,6 +41,15 @@ const hass = vi.hoisted(() => ({
   // Story 12.1: "charging" (end + power, the longest charge line) or
   // "no_power" (the longest charging state in the hero row).
   tesla: "charging" as "charging" | "no_power" | "starting",
+  // Story 13.3: the centre column's config (empty → the 2-column home).
+  scenes: [] as import("../entities").SceneRef[],
+  automations: [] as import("../entities").AutomationRef[],
+}));
+
+vi.mock("../entities", async (orig) => ({
+  ...(await orig<typeof import("../entities")>()),
+  scenesConfig: () => hass.scenes,
+  automationsConfig: () => hass.automations,
 }));
 
 vi.mock("@hakit/core", () => {
@@ -84,6 +93,12 @@ vi.mock("@hakit/core", () => {
   };
   return {
     useEntity: (id: string) => {
+      // Story 13.3: scenes undoable (they list entities), automations
+      // suspended (the widest pill) and last run yesterday (the widest text).
+      if (id.startsWith("scene.") || id.startsWith("script."))
+        return entity("2026-11-28T22:00:00Z", { entity_id: ["light.salon"] });
+      if (id.startsWith("automation."))
+        return entity("off", { last_triggered: "2026-11-28T22:41:00Z" });
       if (id.includes("parking_tesla")) {
         const v = tesla(id);
         return v === undefined ? null : entity(v);
@@ -141,8 +156,17 @@ vi.mock("@hakit/core", () => {
       if (id.startsWith("sensor.")) return entity("12");
       return null;
     },
-    useHass: (selector: (s: { connectionStatus: string }) => unknown) =>
-      selector({ connectionStatus: hass.connection }),
+    useHass: (
+      selector: (s: {
+        connectionStatus: string;
+        connection: unknown;
+      }) => unknown,
+    ) =>
+      selector({
+        connectionStatus: hass.connection,
+        // A scene launch never resolves: « Lancement… » stays for the measure.
+        connection: { sendMessagePromise: () => new Promise(() => {}) },
+      }),
     useService: () => new Proxy({}, { get: () => noop }),
     // One hour ago: 30.0° and 1000 ppm → both arrows ↑ (widest: arrows shown).
     useHistory: (id: string) => ({
@@ -200,6 +224,8 @@ function Home() {
 }
 
 beforeEach(() => {
+  hass.scenes = [];
+  hass.automations = [];
   hass.tesla = "charging";
   hass.roomsOnline = true;
   hass.connection = "connected";
@@ -208,8 +234,11 @@ beforeEach(() => {
 // `globals: false` → Testing Library does not auto-clean between tests.
 afterEach(cleanup);
 
-/** Height: each column holds its content, nothing passes the stage padding. */
-function expectFitsHeight(state: string) {
+/**
+ * Height: each column holds its content, nothing passes the stage padding.
+ * `cols`: 2 (empty centre config) or 3 (Story 13.3).
+ */
+function expectFitsHeight(state: string, cols = 2) {
   const grid = document.querySelector('[data-testid="home-grid"]')!;
   // CSS really applied (else every height is meaningless and the test would
   // pass on an empty layout): the gap token and a fixed room-row height.
@@ -221,7 +250,7 @@ function expectFitsHeight(state: string) {
   const columns = Array.from(
     document.querySelectorAll('[data-testid="home-col"]'),
   );
-  expect(columns).toHaveLength(2);
+  expect(columns).toHaveLength(cols);
   // The column's LAST section card stretches to the column (flex-1), so
   // measure what is INSIDE it: its content block (its last child — since 4.2
   // the right column opens with the « Extérieur » card, whose heading row is
@@ -297,7 +326,7 @@ function expectTeslaCardHolds(state: string): string {
     .querySelector('[data-testid="tesla-card"]')
     ?.querySelector("section");
   expect(card, `[${state}] Tesla card missing`).toBeTruthy();
-  const column = document.querySelectorAll('[data-testid="home-col"]')[1];
+  const column = rightColumn();
   expect(column.firstElementChild?.querySelector("section")).toBe(card);
   // 12.2: heading + info rows live in the navigation button; the climate
   // row is its sibling, last in the card.
@@ -349,7 +378,7 @@ function expectTeslaCardHolds(state: string): string {
  * `TileHeader` pulls the battery 8px into the corner on purpose (`-mr-2`).
  */
 function expectMaisonTilesFit(state: string): string {
-  const column = document.querySelectorAll('[data-testid="home-col"]')[1];
+  const column = rightColumn();
   const cards = column.querySelectorAll("section");
   const grid = cards[cards.length - 1].lastElementChild!;
   const tiles = Array.from(grid.children);
@@ -370,6 +399,12 @@ function expectMaisonTilesFit(state: string): string {
     }
   }
   return `[${state}] Maison tiles ${Math.round(tiles[0].getBoundingClientRect().width)}px wide, tightest ${minRight.toFixed(1)}px spare on the right`;
+}
+
+/** The right column: the 2nd of 2, or the 3rd of 3 (Story 13.3). */
+function rightColumn() {
+  const columns = document.querySelectorAll('[data-testid="home-col"]');
+  return columns[columns.length - 1];
 }
 
 function roomRow(label: string) {
@@ -573,6 +608,240 @@ describe("HomeByDomain — fits 1024×748 with the maximum known content (WebKit
       [
         ...expectFitsHeight("Salon dB never seen"),
         ...expectRoomRowsFitWidth("Salon dB never seen", ["Salon"]),
+      ].join("\n"),
+    );
+  });
+});
+
+// ---------------------------------------------------------------- Story 13.3
+
+/**
+ * The longest config the gate admits (AC 9, `SCENE_LABEL_MAX` = 20 and
+ * `AUTOMATION_LABEL_MAX` = 20): every scene name wraps on two lines, every
+ * automation name fills its line. Real words, not « xxxx »: the widths of
+ * real French text are what the kiosk will show.
+ */
+const MAX_SCENES: import("../entities").SceneRef[] = [
+  ["bonjour", "Petit déjeuner calme", "sun"],
+  ["a_table", "À table tout le monde", "plate"],
+  ["film", "Soirée film au salon", "film"],
+  ["bonne_nuit", "Bonne nuit la maison", "moon"],
+  ["je_pars", "Je pars pour la journée".slice(0, 20), "door"],
+  ["je_rentre", "Je rentre à la maison".slice(0, 20), "home"],
+].map(([id, label, icon]) => ({
+  entityId: `scene.${id}`,
+  label: label.slice(0, 20),
+  icon: icon as import("../entities").SceneIcon,
+  description: "Volets fermés · lumières éteintes · clim nuit",
+}));
+const MAX_AUTOMATIONS: import("../entities").AutomationRef[] = [
+  ["volets_soir", "Volets au coucher du so", "moon"],
+  ["clim_nuit", "Clim nuit des chambres", "snow"],
+  ["vacances", "Simulation de présence", "plane"],
+].map(([id, label, icon]) => ({
+  entityId: `automation.${id}`,
+  label: label.slice(0, 20),
+  icon: icon as import("../entities").SceneIcon,
+  description: "Ferme tous les volets 15 min après le coucher du soleil",
+}));
+
+/** Text wider than its own box (a Range, never scrollWidth), or "". */
+function cutText(el: HTMLElement): string {
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  const r = range.getBoundingClientRect();
+  const box = el.getBoundingClientRect();
+  return r.width > box.width + 0.5 || r.height > box.height + 0.5
+    ? `« ${el.textContent} » ${r.width.toFixed(0)}×${r.height.toFixed(0)}px in ${box.width.toFixed(0)}×${box.height.toFixed(0)}px`
+    : "";
+}
+
+/**
+ * The centre column (13.3, AC 3, 5, 9): six scene buttons of at least 76px,
+ * each painting inside itself; at most three automation rows, each painting
+ * inside its row; no text cut anywhere in the column.
+ */
+function expectCentreHolds(state: string): string {
+  const column = document.querySelectorAll('[data-testid="home-col"]')[1];
+  const buttons = Array.from(
+    column.querySelectorAll<HTMLElement>('[data-testid="scenes-card"] button'),
+  );
+  expect(buttons, `[${state}] scene buttons`).toHaveLength(6);
+  let sceneSpare = Infinity;
+  for (const b of buttons) {
+    expect(b.getBoundingClientRect().height).toBeGreaterThanOrEqual(76);
+    const spare = expectInside(b, Array.from(b.children), `[${state}] scene`);
+    sceneSpare = Math.min(sceneSpare, spare.bottom, spare.right);
+  }
+  const rows = Array.from(column.querySelectorAll("li"));
+  expect(rows, `[${state}] automation rows`).toHaveLength(3);
+  let rowSpare = Infinity;
+  for (const li of rows) {
+    const spare = expectInside(
+      li,
+      Array.from(li.children),
+      `[${state}] automation`,
+    );
+    rowSpare = Math.min(rowSpare, spare.right);
+    const pill = li.querySelector("button")!;
+    expect(pill.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  }
+  const cuts = Array.from(column.querySelectorAll<HTMLElement>("span"))
+    .filter(
+      (el) =>
+        el.children.length === 0 &&
+        el.textContent?.trim() &&
+        !el.closest(".sr-only"),
+    )
+    .map(cutText)
+    .filter(Boolean);
+  expect(cuts, `[${state}] centre text cut`).toEqual([]);
+  return `[${state}] centre: scene buttons ${sceneSpare.toFixed(1)}px tightest spare, automation rows ${rowSpare.toFixed(1)}px on the right`;
+}
+
+/**
+ * The narrow climate row (13.3, D1): the status (« Réveil de la voiture… »,
+ * « Voiture injoignable ») wraps beside −/+, never cut; the launch button
+ * spans the card.
+ */
+function expectNarrowClimate(state: string): string {
+  const card = document
+    .querySelector('[data-testid="tesla-card"]')!
+    .querySelector("section")!;
+  const status = card.querySelector<HTMLElement>('[role="status"]')!;
+  expect(cutText(status), `[${state}] Tesla status cut`).toBe("");
+  const range = document.createRange();
+  range.selectNodeContents(status);
+  const lines = Math.round(
+    range.getBoundingClientRect().height /
+      parseFloat(getComputedStyle(status).lineHeight),
+  );
+  const launch = card.lastElementChild!.lastElementChild as HTMLElement;
+  expect(launch.tagName).toBe("BUTTON");
+  expect(cutText(launch), `[${state}] Tesla launch cut`).toBe("");
+  return `[${state}] Tesla narrow: « ${status.textContent} » on ${lines} line(s) in ${status.getBoundingClientRect().width.toFixed(0)}px; « ${launch.textContent} »`;
+}
+
+describe("HomeByDomain in 3 columns (Story 13.3) — fits 1024×748 (WebKit)", () => {
+  beforeEach(() => {
+    hass.scenes = MAX_SCENES;
+    hass.automations = MAX_AUTOMATIONS;
+  });
+
+  it("the config gate admits this maximum config (else the test proves nothing)", async () => {
+    const { assertScenesConfig } = await import("../entities");
+    expect(() => assertScenesConfig(MAX_SCENES, MAX_AUTOMATIONS)).not.toThrow();
+    for (const s of MAX_SCENES) expect(s.label).toHaveLength(20);
+    for (const a of MAX_AUTOMATIONS) expect(a.label).toHaveLength(20);
+  });
+
+  it("uses the 312 · 1fr · 292 template: the centre is 344px", async () => {
+    render(<Home />);
+    await settle();
+    const widths = Array.from(
+      document.querySelectorAll('[data-testid="home-col"]'),
+    ).map((c) => c.getBoundingClientRect().width);
+    expect(widths).toEqual([312, 344, 292]);
+  });
+
+  it("every scene « Lancement… », automations suspended, live: all three columns hold", async () => {
+    const { getAllByRole, getAllByText } = render(<Home />);
+    for (const b of getAllByRole("button", { name: /^Lancer la scène/ }))
+      b.click();
+    await settle();
+    expect(getAllByText("Lancement…")).toHaveLength(6);
+    expect(getAllByText("Suspendue")).toHaveLength(3);
+    expect(getAllByText("Dernière : hier 23:41")).toHaveLength(3);
+    console.info(
+      [
+        ...expectFitsHeight("3 cols live", 3),
+        expectCentreHolds("3 cols live"),
+        expectTeslaCardHolds("3 cols live"),
+        expectNarrowClimate("3 cols live"),
+        expectMaisonTilesFit("3 cols live"),
+        expectOutdoorCardHolds("3 cols live"),
+      ].join("\n"),
+    );
+  });
+
+  it("Tesla waking (« Réveil de la voiture… »): the narrow climate row holds", async () => {
+    const { getByRole, getByText } = render(<Home />);
+    getByRole("button", { name: /^Lancer la clim à/ }).click();
+    await settle();
+    expect(getByText("Réveil de la voiture…")).toBeTruthy();
+    console.info(
+      [
+        ...expectFitsHeight("3 cols tesla waking", 3),
+        expectTeslaCardHolds("3 cols tesla waking"),
+        expectNarrowClimate("3 cols tesla waking"),
+      ].join("\n"),
+    );
+  });
+
+  it("Tesla timed out (« Voiture injoignable », bold): the narrow climate row holds", async () => {
+    const { getByRole, findByText } = render(<Home />);
+    getByRole("button", { name: /^Lancer la clim à/ }).click();
+    await settle();
+    const id = "climate.parking_tesla_climatisation";
+    usePendingStore.setState((st) => ({
+      byId: { ...st.byId, [id]: { ...st.byId[id], expiresAt: Date.now() - 1 } },
+    }));
+    expect(await findByText("Voiture injoignable")).toBeTruthy();
+    await settle();
+    console.info(
+      [
+        ...expectFitsHeight("3 cols tesla timed out", 3),
+        expectTeslaCardHolds("3 cols tesla timed out"),
+        expectNarrowClimate("3 cols tesla timed out"),
+      ].join("\n"),
+    );
+  });
+
+  it.each(["starting", "no_power"] as const)(
+    "Tesla charging state %s fits the 292px card",
+    async (state) => {
+      hass.tesla = state;
+      render(<Home />);
+      await settle();
+      console.info(
+        [
+          ...expectFitsHeight(`3 cols tesla ${state}`, 3),
+          expectTeslaCardHolds(`3 cols tesla ${state}`),
+          expectMaisonTilesFit(`3 cols tesla ${state}`),
+        ].join("\n"),
+      );
+    },
+  );
+
+  it("rooms offline after a value: the left column is unchanged and holds", async () => {
+    const { rerender, getAllByText } = render(<Home />);
+    hass.roomsOnline = false;
+    rerender(<Home />);
+    expect(getAllByText(/dernière donnée/).length).toBeGreaterThanOrEqual(4);
+    await settle();
+    console.info(
+      [
+        ...expectFitsHeight("3 cols rooms offline", 3),
+        ...expectRoomRowsFitWidth("3 cols rooms offline"),
+      ].join("\n"),
+    );
+  });
+
+  it("socket lost: scenes and pills « Indisponible », every tile stale, still fits", async () => {
+    const { rerender, getAllByText } = render(<Home />);
+    hass.connection = "disconnected";
+    rerender(<Home />);
+    await settle();
+    // 6 scene buttons + 3 pills, all in words.
+    expect(getAllByText("Indisponible")).toHaveLength(9);
+    console.info(
+      [
+        ...expectFitsHeight("3 cols socket lost", 3),
+        expectCentreHolds("3 cols socket lost"),
+        expectTeslaCardHolds("3 cols socket lost"),
+        expectNarrowClimate("3 cols socket lost"),
+        expectMaisonTilesFit("3 cols socket lost"),
+        expectOutdoorCardHolds("3 cols socket lost"),
       ].join("\n"),
     );
   });

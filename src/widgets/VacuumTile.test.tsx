@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Routes, Route } from "react-router-dom";
 import type { ReactElement } from "react";
 import type { EntityEntry } from "../entities";
 import { usePendingStore } from "../state/pending";
@@ -90,5 +90,42 @@ describe("VacuumTile (Story 2.7)", () => {
     expect(screen.queryByRole("button", { name: /lancer/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /retour base/i })).toBeNull();
     expect(hass.press).not.toHaveBeenCalled();
+  });
+});
+
+describe("VacuumTile compact (Story 13.3, D1 — the 292px right column)", () => {
+  beforeEach(() => {
+    usePendingStore.setState({ byId: {} });
+    hass.vacuumState = "cleaning";
+    hass.connectionStatus = "connected";
+  });
+
+  it("is ONE button to /aspirateur with the state in words, no actions", () => {
+    render(
+      <MemoryRouter initialEntries={["/"]}>
+        <Routes>
+          <Route path="/" element={<VacuumTile entry={ENTRY} compact />} />
+          <Route path="/aspirateur" element={<p>page aspirateur</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    const buttons = screen.getAllByRole("button");
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0].getAttribute("aria-label")).toMatch(
+      /^Aspirateur : .+ — ouvrir le détail$/,
+    );
+    expect(screen.queryByText("Lancer")).toBeNull();
+    expect(screen.queryByText("Arrêter")).toBeNull();
+    fireEvent.click(buttons[0]);
+    expect(screen.getByText("page aspirateur")).toBeTruthy();
+    expect(hass.press).not.toHaveBeenCalled();
+  });
+
+  it("socket lost: « Hors ligne », dashed and inert (AD-6)", () => {
+    hass.connectionStatus = "disconnected";
+    renderTile(<VacuumTile entry={ENTRY} compact />);
+    const button = screen.getByRole("button");
+    expect(button.textContent).toContain("Hors ligne");
+    expect(button.className).toMatch(/border-dashed/);
   });
 });

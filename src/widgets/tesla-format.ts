@@ -26,6 +26,23 @@ export function chargingLabel(state: State): string {
   return (state != null && CHARGING[state]) || "—";
 }
 
+/**
+ * The 292px card of the 3-column home (Story 13.3, D1): the three labels too
+ * wide to sit beside « 100 % » and the km (WebKit: « Branchée · pas de
+ * courant » 176px, « Démarrage de la charge » 161px, « Charge terminée »
+ * 113px, for ~106px left). The plug icon still says « plugged ». VoiceOver and
+ * `/tesla` keep the full words.
+ */
+const CHARGING_SHORT: Record<string, string> = {
+  starting: "Démarrage",
+  complete: "Chargée",
+  no_power: "Sans courant",
+};
+
+export function chargingLabelShort(state: State): string {
+  return (state != null && CHARGING_SHORT[state]) || chargingLabel(state);
+}
+
 /** Plugged in (cable in the car) — shows the plug icon next to the words. */
 export function isPlugged(state: State): boolean {
   return state != null && state in CHARGING && state !== "disconnected";

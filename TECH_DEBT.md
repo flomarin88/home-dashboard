@@ -206,6 +206,27 @@ _Source: U1 rework (2026-07-20) — floor pills replaced by a floor-grouped home
 
 ## TD-9 — L'invariant de hauteur du kiosque n'est gardé par aucun test · severity: medium · ✅ test posé (13.1), étendu (13.6)
 
+> **✅ Étendu à l'accueil en 3 colonnes et à `/automatisations` (13.3, 2026-11-29)** :
+> `HomeByDomain.layout.test.tsx` mesure en plus la variante 3 colonnes (config de test maximale :
+> 6 scènes et 3 automatisations aux noms de la longueur maximale admise par la config, tous les
+> boutons en « Lancement… », pastilles « Suspendue », dernière exécution « hier 23:41 ») dans les
+> états Tesla déjà couverts, pièces hors ligne et socket perdue. Les 9 tests 2 colonnes passent
+> sans changement d'assertion (seuls les sélecteurs de colonne sont devenus « la dernière
+> colonne »). `AutomationsDetail.layout.test.tsx` mesure la page. Le harnais a trouvé quatre
+> défauts, corrigés avant livraison : l'en-tête Tesla trop large de 10 px, les états de charge
+> longs (+23 px de haut, km coupés de 4 px), les noms d'automatisation de 22 caractères coupés
+> derrière « Indisponible », et les lignes d'une liste trop longue qui se tassaient au lieu de
+> défiler.
+>
+> Marges mesurées le 2026-11-29 (WebKit desktop), accueil en 3 colonnes : Ambiance **65 px**
+> (inchangé), centre **11 px** (35 px sans « Lancement… » ; une 4ᵉ automatisation demanderait
+> ~72 px), colonne droite **5 px** (carte Tesla 280,5 px, Extérieur 132 px, Maison 193,5 px pour
+> ~184 px de contenu ; 18 px socket perdue). `/automatisations` : 19 px sous le contenu peint,
+> liste des scènes 8 px (6 scènes avec une phrase sur deux lignes), liste des automatisations
+> 199 px (3 lignes). Au-delà, la liste défile dans sa carte, jamais la page. **La colonne droite
+> à 5 px ne laisse de place à rien** : la tuile de résumé des lumières (13.4) devra remplacer la
+> tuile compacte, pas s'y ajouter.
+
 > **✅ Étendu aux pages de la barre (13.6, 2026-11-28)** : `WeatherDetail.layout.test.tsx` et
 > `AgendaDetail.layout.test.tsx`, sur un harnais partagé extrait de celui de l'accueil
 > (`src/test/kiosk-frame.tsx` : cadre `KioskShell`, `settle`, mesure du peint). Chaque page est
@@ -321,7 +342,9 @@ _Source: `npm audit` du 2026-07-26 — 8 des 10 vulnérabilités high restantes.
 - **Réglé au passage (2026-07-26):** `fast-uri` (même chaîne, via `ajv`) corrigé
   par `npm audit fix` non forcé — 11 → 10 vulnérabilités.
 
-## TD-12 — Le squelette de connexion (`ConnectingZones`) mime l'ancien accueil · severity: low
+## TD-12 — Le squelette de connexion (`ConnectingZones`) mime l'ancien accueil · severity: low · ✅ soldée (13.3)
+
+> **✅ Soldée (13.3, 2026-11-29)** : `ConnectingZones` sort de `App.tsx` (`src/ui/ConnectingZones.tsx`) et imite l'accueil réel, 2 ou 3 colonnes selon la même règle que `HomeByDomain` (la config des scènes et automatisations, `hasCentreColumn()`, jamais l'état HA). Hauteurs relevées avec le harnais WebKit : A/C 162, ligne de pièce 76, Tesla 211 (2 colonnes) / 281 (3 colonnes), Extérieur 132, tuiles Maison 129 · 196 · 56 ou 59 · 59 · 56 (compactes), carte Scènes 314, ligne d'automatisation 62. `ConnectingZones.test.tsx` vérifie le nombre de colonnes dans chaque cas.
 
 _Source : revue en contexte frais de la story 12.1 (2026-11-28, constat P2-5)._
 

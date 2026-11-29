@@ -9,6 +9,9 @@ import { lights, vacuum, climate, type RoomId } from "../entities";
 import { SectionCard } from "../ui/SectionCard";
 import { ThermometerIcon, HouseIcon } from "../ui/SectionIcons";
 import { HOME_COLUMNS } from "./home-columns";
+import { ScenesCard } from "../widgets/ScenesCard";
+import { AutomationsCard } from "../widgets/AutomationsCard";
+import { hasCentreColumn } from "../widgets/centre-column";
 
 /** Ambiance rows, upstairs first then the Salon (mock v3). */
 const AMBIANCE_ROOMS: readonly RoomId[] = [
@@ -25,17 +28,22 @@ const AMBIANCE_ROOMS: readonly RoomId[] = [
  *
  * Columns, picked from the literal `HOME_COLUMNS` table by how many are present:
  * - left « Ambiance » (312px): the A/C tile, then one compact `RoomRow` per room;
- * - centre « Scènes & automatisations »: ABSENT until 13.3 — the grid stays at 2
- *   columns rather than showing an empty hole (decision D1);
+ * - centre « Scènes & automatisations » (Story 13.3): the scenes card, then the
+ *   automations card (`flex-1`). Present only when the CONFIG lists a scene or
+ *   an automation (`hasCentreColumn`, never HA state: no jump at connection);
+ *   otherwise the grid stays at 2 columns rather than showing an empty hole
+ *   (decision D1 of 13.1). The config ships empty until Florian's Task 0;
  * - right: the « Tesla » card (Story 12.1, UX-DR38 — read-only, one button to
  *   `/tesla`), then the « Extérieur » camera card (Story 4.2, UX-DR39 — state and
  *   battery only, never an image; hidden without a mapped camera), then
  *   « Maison »: vacuum, the mapped lights (full `LightTile` until
  *   13.4 brings the summary tile + `/lumieres`, decision D2), watering (moved
  *   out of the top bar). « Maison » takes the rest of the height (`flex-1`).
+ *   In 3 columns the right column is 292px (D1 of 13.3, mock v3): the Tesla
+ *   card goes `narrow` and « Maison » becomes a 2-column grid of compact tiles.
  *
- * Coming next, each as a card in this frame: trend + gap colour on the rows
- * (13.2), scenes (13.3), lights / shutters summary tiles and pages (13.4, 13.5).
+ * Coming next, each as a card in this frame: lights / shutters summary tiles
+ * and pages (13.4, 13.5).
  * No placeholder for any of them: an empty « bientôt » card is noise on a
  * glance screen and would have to be measured against the height budget anyway.
  *
@@ -49,11 +57,12 @@ export function HomeByDomain() {
   const vacuumEntry = vacuum();
   const climateEntry = climate();
   const lightEntries = lights();
+  const three = hasCentreColumn();
 
   return (
     <div
       data-testid="home-grid"
-      className={`grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-grid-gap ${HOME_COLUMNS[2]}`}
+      className={`grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-grid-gap ${HOME_COLUMNS[three ? 3 : 2]}`}
     >
       <div
         data-testid="home-col"
@@ -73,11 +82,21 @@ export function HomeByDomain() {
         </SectionCard>
       </div>
 
+      {three ? (
+        <div
+          data-testid="home-col"
+          className="flex min-h-0 flex-col gap-grid-gap"
+        >
+          <ScenesCard />
+          <AutomationsCard />
+        </div>
+      ) : null}
+
       <div
         data-testid="home-col"
         className="flex min-h-0 flex-col gap-grid-gap"
       >
-        <TeslaCard />
+        <TeslaCard narrow={three} />
         <OutdoorCard />
         <SectionCard
           title="Maison"
@@ -90,10 +109,18 @@ export function HomeByDomain() {
               for the same reason; `/courses` keeps its route but has no entry
               from the configured home any more (D2, assumed). Each tile is
               ~199px wide: measured in WebKit, nothing paints past its edge. */}
-          <div className="grid grid-cols-3 items-start gap-tile-gap">
-            {vacuumEntry ? <VacuumTile entry={vacuumEntry} /> : null}
+          <div
+            className={
+              three
+                ? "grid grid-cols-2 items-start gap-tile-gap"
+                : "grid grid-cols-3 items-start gap-tile-gap"
+            }
+          >
+            {vacuumEntry ? (
+              <VacuumTile entry={vacuumEntry} compact={three} />
+            ) : null}
             {lightEntries.map((l) => (
-              <LightTile key={l.entityId} entry={l} />
+              <LightTile key={l.entityId} entry={l} compact={three} />
             ))}
             <PlantTile />
           </div>

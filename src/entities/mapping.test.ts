@@ -13,6 +13,9 @@ import {
   calendarsConfig,
   camerasConfig,
   teslaConfig,
+  scenesConfig,
+  automationsConfig,
+  assertScenesConfig,
   auxEntityIds,
   assertCanonicalMapping,
   assertWellFormedAuxIds,
@@ -501,6 +504,73 @@ describe("tesla mapping (Story 12.1)", () => {
     expect(climate()?.entityId).not.toContain("parking_tesla");
     expect(climate()?.entityId).toBe(
       ENTITIES.find((e) => e.domain === "climate")?.entityId,
+    );
+  });
+});
+
+describe("scenes & automations mapping (Story 13.3)", () => {
+  it("ships EMPTY: no invented id until Florian's Task 0 (epic 13 rule)", () => {
+    expect(scenesConfig()).toEqual([]);
+    expect(automationsConfig()).toEqual([]);
+  });
+
+  it("keeps them OUT of ENTITIES (no generic widget picks them up by domain)", () => {
+    for (const e of ENTITIES)
+      expect(e.entityId).not.toMatch(/^(scene|script|automation)\./);
+  });
+
+  const scene = (entityId: string) => ({
+    entityId,
+    label: "Bonne nuit",
+    icon: "moon" as const,
+    description: "Volets fermés",
+  });
+  const automation = (entityId: string) => ({
+    entityId,
+    label: "Mode vacances",
+    icon: "plane" as const,
+    description: "Simulation de présence",
+  });
+
+  it("accepts a scene.* or script.* scene and an automation.* automation", () => {
+    expect(() =>
+      assertScenesConfig(
+        [scene("scene.bonne_nuit"), scene("script.je_pars")],
+        [automation("automation.vacances")],
+      ),
+    ).not.toThrow();
+  });
+
+  it.each([
+    ["a light as a scene", [scene("light.bureau")], []],
+    ["an automation as a scene", [scene("automation.x")], []],
+    ["a scene as an automation", [], [automation("scene.bonne_nuit")]],
+    ["a script as an automation", [], [automation("script.je_pars")]],
+  ])("refuses %s (wrong domain)", (_, scenes, automations) => {
+    expect(() => assertScenesConfig(scenes, automations)).toThrow(/domain/);
+  });
+
+  it("refuses a label longer than the home can show uncut", () => {
+    expect(() =>
+      assertScenesConfig([{ ...scene("scene.x"), label: "x".repeat(21) }], []),
+    ).toThrow(/too long/);
+    expect(() =>
+      assertScenesConfig(
+        [],
+        [{ ...automation("automation.x"), label: "x".repeat(21) }],
+      ),
+    ).toThrow(/too long/);
+    expect(() =>
+      assertScenesConfig(
+        [{ ...scene("scene.x"), label: "x".repeat(20) }],
+        [{ ...automation("automation.x"), label: "x".repeat(20) }],
+      ),
+    ).not.toThrow();
+  });
+
+  it("refuses a malformed id through the aux format gate", () => {
+    expect(() => assertWellFormedAuxIds(["scene.Bonne Nuit"])).toThrow(
+      /Malformed/,
     );
   });
 });

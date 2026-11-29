@@ -632,6 +632,103 @@ export function camerasConfig(): CamerasConfig {
 }
 
 /**
+ * Scenes & automations (Story 13.3, FR-H2, FR-H3, UX-DR36) — the home's centre
+ * column and `/automatisations`.
+ *
+ * EMPTY ON PURPOSE (Florian, 2026-11-29): no id is invented (epic 13 rule,
+ * lessons 9.1 and 11.1). Florian fills these lists from HA (Task 0 of 13.3,
+ * see docs/home-assistant.md « Scènes & automatisations »). While both are
+ * empty the centre column is absent and the home stays at 2 columns; one entry
+ * switches it to 3 columns, with no other code change.
+ *
+ * Kept OUT of `ENTITIES` (like the cameras and the Tesla, AD-19c): no generic
+ * widget may pick them up by domain. The labels are written here, not read from
+ * `friendly_name`: HA names are often technical (UX-DR15).
+ */
+export type SceneIcon =
+  | "sun"
+  | "moon"
+  | "plate"
+  | "film"
+  | "door"
+  | "home"
+  | "star"
+  | "snow"
+  | "camera"
+  | "plane";
+
+export interface SceneRef {
+  /** `scene.*` (undoable when it lists its entities) or `script.*`. */
+  readonly entityId: string;
+  /** Natural-language name on the button (« Bonne nuit »). */
+  readonly label: string;
+  readonly icon: SceneIcon;
+  /** What it does, shown on `/automatisations` (« Volets fermés · … »). */
+  readonly description: string;
+}
+
+export interface AutomationRef {
+  /** `automation.*` — suspended with `turn_off`, resumed with `turn_on`. */
+  readonly entityId: string;
+  readonly label: string;
+  readonly icon: SceneIcon;
+  /** One sentence on what it does, shown on `/automatisations`. */
+  readonly description: string;
+}
+
+/** Home order: the first 6 are the buttons of the home (2×3). */
+const SCENES: readonly SceneRef[] = [];
+const AUTOMATIONS: readonly AutomationRef[] = [];
+
+export function scenesConfig(): readonly SceneRef[] {
+  return SCENES;
+}
+
+export function automationsConfig(): readonly AutomationRef[] {
+  return AUTOMATIONS;
+}
+
+/**
+ * Longest labels that fit, measured in WebKit (13.3, Task 1): a scene name
+ * wraps on two lines of its ~89px button, an automation name stays on one line
+ * of ~150px beside its widest pill (« Indisponible »). A longer label would be cut on the kiosk.
+ */
+export const SCENE_LABEL_MAX = 20;
+export const AUTOMATION_LABEL_MAX = 20;
+
+/**
+ * Config gate (13.3, AC 1, 9): a scene button may only call `scene.turn_on` /
+ * `script.turn_on`, a pill only `automation.turn_on/off` — a `light.*` pasted in
+ * the wrong list would otherwise ship as a button that does something else —
+ * and no label may be longer than what the home can show uncut.
+ */
+export function assertScenesConfig(
+  scenes: readonly SceneRef[] = SCENES,
+  automations: readonly AutomationRef[] = AUTOMATIONS,
+): void {
+  for (const s of scenes) {
+    if (!/^(scene|script)\./.test(s.entityId))
+      throw new Error(
+        `Scene "${s.entityId}" has the wrong domain — expected scene.* or script.*`,
+      );
+    if (s.label.length > SCENE_LABEL_MAX)
+      throw new Error(
+        `Scene label "${s.label}" is too long — at most ${SCENE_LABEL_MAX} characters`,
+      );
+  }
+  for (const a of automations) {
+    if (!a.entityId.startsWith("automation."))
+      throw new Error(
+        `Automation "${a.entityId}" has the wrong domain — expected automation.*`,
+      );
+    if (a.label.length > AUTOMATION_LABEL_MAX)
+      throw new Error(
+        `Automation label "${a.label}" is too long — at most ${AUTOMATION_LABEL_MAX} characters`,
+      );
+  }
+}
+
+/**
  * Tesla Model 3 (Story 12.1, FR-T1/T2, AD-19) — read-only, from the HA « Tesla
  * Fleet » integration. Ids relevés by Florian on 2026-10-03 (device « Tesla »,
  * zone « Parking »).
@@ -867,6 +964,8 @@ const AUX_ENTITY_IDS: readonly string[] = [
     c.batteryEntityId,
     c.personEntityId,
   ]),
+  ...SCENES.map((x) => x.entityId),
+  ...AUTOMATIONS.map((x) => x.entityId),
 ];
 
 /** The auxiliary ids validated by `assertWellFormedAuxIds` (for tests). */
@@ -914,4 +1013,5 @@ if (import.meta.env.DEV) {
   assertCanonicalMapping();
   assertWellFormedAuxIds();
   assertWellFormedStatisticIds();
+  assertScenesConfig();
 }

@@ -18,6 +18,7 @@ import {
   commandStatus,
   chargeAction,
   lockGesture,
+  chargingLabelShort,
 } from "./tesla-format";
 
 // TZ pinned to Europe/Paris (vitest.config.ts).
@@ -329,5 +330,15 @@ describe("lockGesture (Story 12.4, FR-T5)", () => {
   it("unknown → nothing", () => {
     for (const s of ["unavailable", "unknown", "unlocking", null])
       expect(lockGesture(s)).toEqual({ canLock: false, note: null });
+  });
+});
+
+describe("chargingLabelShort (Story 13.3, the 292px card)", () => {
+  it("shortens only the three labels too wide for the narrow card", () => {
+    expect(chargingLabelShort("starting")).toBe("Démarrage");
+    expect(chargingLabelShort("complete")).toBe("Chargée");
+    expect(chargingLabelShort("no_power")).toBe("Sans courant");
+    for (const s of ["charging", "disconnected", null, "weird"])
+      expect(chargingLabelShort(s)).toBe(chargingLabel(s));
   });
 });

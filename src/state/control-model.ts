@@ -182,3 +182,19 @@ export const teslaLockModel: ControlModel<"lock", "locked"> = {
   isTransitional: (state) => state === "locking",
   apply: (entity) => entity.service.lock(),
 };
+
+/**
+ * Automations (Story 13.3, FR-H3) — « Suspendre » is `automation.turn_off`,
+ * « Réactiver » `automation.turn_on`. HA flips the state at once, hence the 5 s
+ * of a local domain. `turn_off` also stops a run in progress (HA's default
+ * `stop_actions: true`) — what a parent pausing it expects. `automation.trigger`
+ * is never called: running an automation without its conditions is not a
+ * kiosk gesture (AD-4). No undo toast (D4): a second tap on the pill reverts.
+ */
+export const automationModel: ControlModel<"automation", "on" | "off"> = {
+  domain: "automation",
+  timeoutMs: 5000,
+  isConverged: (target, state) => state === target,
+  apply: (entity, target) =>
+    target === "on" ? entity.service.turnOn() : entity.service.turnOff(),
+};

@@ -63,11 +63,11 @@ function normal(): Record<string, string> {
   return s;
 }
 
-function renderCard() {
+function renderCard(narrow = false) {
   return render(
     <MemoryRouter initialEntries={["/"]}>
       <Routes>
-        <Route path="/" element={<TeslaCard />} />
+        <Route path="/" element={<TeslaCard narrow={narrow} />} />
         <Route path="/tesla" element={<p>page tesla</p>} />
       </Routes>
     </MemoryRouter>,
@@ -263,6 +263,65 @@ describe("TeslaCard (Story 12.1, UX-DR38) — read-only", () => {
       screen.getByRole("button", {
         name: /; Hors ligne — ouvrir la page Tesla$/,
       }),
+    ).toBeTruthy();
+  });
+});
+
+describe("TeslaCard narrow (Story 13.3, D1 — the 292px right column)", () => {
+  it("splits the climate: status and −/+ on one line, « Lancer la clim à 21° » spelled out across the card", () => {
+    renderCard(true);
+    const launch = screen.getByRole("button", { name: "Lancer la clim à 21°" });
+    expect(launch.textContent).toBe("Lancer la clim à 21°");
+    expect(launch.className).toContain("w-full");
+    // The −/+ sit in the status line, not beside the launch button.
+    const status = screen.getByRole("status");
+    expect(status.parentElement).toBe(
+      screen.getByRole("button", { name: "Baisser la consigne" }).parentElement,
+    );
+    expect(launch.parentElement).not.toBe(status.parentElement);
+    expect(status.className).not.toContain("truncate");
+    fireEvent.click(launch);
+    expect(ha.climate.setTemperature).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["no_power", "Sans courant"],
+    ["starting", "Démarrage"],
+    ["complete", "Chargée"],
+  ])("shortens the charging state %s to « %s »", (state, label) => {
+    ha.states[S("en_charge")] = state;
+    renderCard(true);
+    expect(card().textContent).toContain(label);
+  });
+
+  it("no plug beside « Sans courant » (4px short for the km), the plug kept elsewhere", () => {
+    ha.states[S("en_charge")] = "no_power";
+    renderCard(true);
+    const label = screen.getByText("Sans courant");
+    expect(label.querySelector("svg")).toBeNull();
+  });
+
+  it("« Endormie » without its time beside the alert; the full freshness stays wide", () => {
+    ha.states[B("statut")] = "off";
+    ha.changed[B("statut")] = "2026-11-28T21:42:00Z";
+    renderCard(true);
+    expect(screen.getByText("Endormie")).toBeTruthy();
+    expect(screen.queryByText(/depuis/)).toBeNull();
+  });
+
+  it("socket lost: the compact offline pill (its full words for VoiceOver)", () => {
+    ha.connectionStatus = "disconnected";
+    renderCard(true);
+    expect(card().querySelector(".sr-only")?.textContent).toMatch(
+      /^Hors ligne/,
+    );
+  });
+
+  it("VoiceOver still reads the full charging words (spokenTesla)", () => {
+    ha.states[S("en_charge")] = "no_power";
+    renderCard(true);
+    expect(
+      screen.getByRole("button", { name: /Branchée · pas de courant/ }),
     ).toBeTruthy();
   });
 });

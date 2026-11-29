@@ -594,7 +594,7 @@ FR-T4: **Recharge** — limite de recharge **par paliers** (80 / 100 %), **ampé
 FR-T5 _(transverse)_: **Gestes exclus du kiosque** — klaxon, appel de phares, « faire péter », HomeLink, **conduite sans clé**, ouverture des coffres, de la trappe et des vitres, **déverrouillage**, lecteur multimédia, mise à jour logicielle : **non mappés**, donc impossibles par construction. Raison : écran mural partagé, accessible aux enfants, sans undo possible sur ces gestes (un coffre avant ouvert ne se referme pas à distance ; la conduite sans clé autorise un démarrage sans téléphone). Décision Florian 2026-10-03.
 FR-H1: **Ambiance à tendance** — chaque pièce Netatmo montre sa température colorée selon l'écart à sa référence (consigne de la clim pour l'étage, **objectif fixe 20° pour le Salon**), l'écart en texte (« +1,6° / clim »), une flèche de tendance sur 1 h, et le CO₂ coloré (seuils 1000/2000) avec sa flèche. _(SCP 2026-11-27)_
 FR-H2: **Scènes** — une rangée de scènes HA déclenchées d'un toucher, avec undo (transfert de FR5 / Epic 3). _(SCP 2026-11-27)_
-FR-H3: **Automatisations** — les automatisations choisies montrent leur prochaine exécution et se **suspendent / réactivent** depuis le kiosque ; elles ne se modifient que dans HA. _(SCP 2026-11-27)_
+FR-H3: **Automatisations** — les automatisations choisies montrent leur **dernière exécution** et se **suspendent / réactivent** depuis le kiosque ; elles ne se modifient que dans HA. _(SCP 2026-11-27 ; « prochaine » → « dernière » le 2026-11-29, décision D3 de la story 13.3 : HA n'expose pas la prochaine exécution d'une automatisation, et la calculer dans l'app irait contre AD-4)_
 FR-H4: **Lumières** — tuile de résumé (« N allumées » + « Tout éteindre ») et page `/lumieres` : 7 pièces par étage, allumer/éteindre, paliers d'intensité, teintes si supportées, commande par étage. _(SCP 2026-11-27)_
 FR-H5: **Volets** — tuile de résumé (« N ouverts » + « Tout fermer ») et page `/volets` : 7 pièces par étage, ▼ ■ ▲, position, commande par étage et pour toute la maison, avec undo. _(SCP 2026-11-27)_
 FR-E5: **Répartition heures creuses / pleines** — sur `/electricite`, part en kWh et en coût de chaque période, pour le jour ou le mois affiché. _(SCP 2026-11-27)_
@@ -647,7 +647,7 @@ UX-DR32: _(Remplacé par UX-DR38 le 2026-11-27, SCP : la Tesla quitte la 5ᵉ co
 UX-DR33: **Page `/tesla` — trois cartes, zéro scroll.** Fil d'Ariane « ‹ Accueil · Tesla » + rappel de fraîcheur (AD-19a) dans la même rangée ; puis **Recharge** (niveau, autonomie, état, limite, puissance, vitesse, énergie ajoutée, fin de charge, câble), **Confort** (températures intérieure/extérieure, climatisation et consigne, dégivrage, sièges, volant), **État** (verrou, sentinelle, portières, vitres, coffres, trappe, « À la maison » / « Hors de la maison »). En 12.1, les états de confort s'affichent en **texte**, jamais sous une forme qui ressemble à un interrupteur (Nielsen 4 : ce qui a l'air touchable doit l'être). Un champ **sans objet** (fin de charge hors charge) rend « — », jamais « Hors ligne » : seule l'entité héros (niveau de batterie) décide de l'obsolescence de la surface.
 UX-DR34: **Ligne de pièce (Ambiance)** — nom + icône (lit / canapé) ; à droite la température (24–26 px, tabular-nums) colorée selon l'écart (±0,5° neutre ; +0,5 à +2° `t-warm` ; > +2° `t-hot` = `security-alert` ; < −0,5° `t-cool`) + flèche ↑→↓ ; en dessous l'écart en texte (« +1,6° / clim », « +1,4° / obj. 20° », « ≈ consigne ») ; pastille CO₂ (ok / warn / alert existants) avec flèche (±100 ppm/h). La couleur n'est jamais seule (UX-DR14). Toucher → page Pièce. _(SCP 2026-11-27)_
 UX-DR35: **Tuiles de résumé Lumières / Volets** — accent du domaine, « N allumées » / « N ouverts », **un** bouton d'action groupée (« Tout éteindre » / « Tout fermer », undo), le reste de la tuile ouvre la page. Pages `/lumieres` et `/volets` : grille 4 colonnes, rangée RDC puis rangée Étage, 4ᵉ case de l'étage = commande « Tout l'étage » ; 56 px pour Gaspard et Nathan. _(SCP 2026-11-27)_
-UX-DR36: **Scènes** — boutons de 76 px, icône + nom ; **Automatisations** — ligne icône + nom + prochaine exécution en mots + pastille « Active / Suspendue » (≥ 44 px, état en mots). Page `/automatisations` : une phrase par automatisation, et ce que fait chaque scène. _(SCP 2026-11-27)_
+UX-DR36: **Scènes** — boutons de 76 px, icône + nom ; **Automatisations** — ligne icône + nom + dernière exécution en mots (« Dernière : hier 23:41 », D3 de la 13.3) + pastille « Active / Suspendue » (≥ 44 px, état en mots). Page `/automatisations` : une phrase par automatisation, et ce que fait chaque scène. _(SCP 2026-11-27)_
 UX-DR37: **Icônes** — SVG inline au trait, `currentColor`, **toujours avec un libellé** ; aucun emoji dans l'interface. _(SCP 2026-11-27)_
 UX-DR38: **Carte Tesla (accueil, colonne droite)** — niveau (30 px) + autonomie + état de recharge ; barre de niveau avec repère de limite ; « Pleine à HH:MM · lim. N % » ; ligne Habitacle (dedans / dehors) + −/+ local + bouton « Lancer la clim à N° » (52 px) ; états réveil / en marche / échec en mots ; alerte verrou/portières/vitres/coffres **seulement si anormale** ; pied « En ligne » / « Endormie · depuis HH:MM » (AD-19a). _(SCP 2026-11-27, remplace UX-DR32)_
 UX-DR39: **Carte Extérieur** — une ligne par caméra : nom, état (« Calme · dernier passage HH:MM »), batterie ; **aucune image** sur l'accueil (batterie) ; toucher → `/cameras`. _(SCP 2026-11-27)_
@@ -1281,7 +1281,7 @@ So that j'agis avant que ce soit inconfortable.
 
 ### Story 13.3: Scènes & automatisations
 
-_Absorbe la story 3.1. Bloquée par Task 0 (liste réelle)._
+_Absorbe la story 3.1. Livrée avec une config vide (décision de Florian, 2026-11-29) : la Task 0 la remplit, et l'accueil passe alors à 3 colonnes sans autre changement de code._
 
 **Acceptance Criteria:**
 
@@ -1291,7 +1291,7 @@ _Absorbe la story 3.1. Bloquée par Task 0 (liste réelle)._
 
 **Given** une automatisation affichée
 **When** je touche sa pastille
-**Then** elle passe Suspendue / Active (`automation.turn_off` / `turn_on`, contrôle optimiste AD-5), état en mots, prochaine exécution en mots (FR-H3)
+**Then** elle passe Suspendue / Active (`automation.turn_off` / `turn_on`, contrôle optimiste AD-5), état en mots, dernière exécution en mots (FR-H3, D3 de la 13.3)
 **And** la page `/automatisations` décrit chaque automatisation en une phrase et ce que fait chaque scène
 
 ### Story 13.4: Lumières — tuile de résumé et page `/lumieres`

@@ -133,3 +133,46 @@ describe("LightTile (Story 2.3 → 2.4)", () => {
     expect(hass.turnOff).not.toHaveBeenCalled();
   });
 });
+
+describe("LightTile compact (Story 13.3, D1 — the 292px right column)", () => {
+  beforeEach(() => {
+    usePendingStore.setState({ byId: {} });
+    hass.state = "on";
+    hass.brightness = 204;
+    hass.connectionStatus = "connected";
+    hass.turnOn.mockClear();
+    hass.turnOff.mockClear();
+  });
+
+  it("name + « Allumé · 80 % » in ONE button that toggles; no intensity / temperature rows", () => {
+    render(<LightTile entry={ENTRY} compact />);
+    const buttons = screen.getAllByRole("button");
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0].textContent).toContain("Bureau");
+    expect(buttons[0].textContent).toContain("Allumé · 80 %");
+    expect(buttons[0].getAttribute("aria-label")).toBe(
+      "Bureau : allumé · 80 % — éteindre",
+    );
+    expect(screen.queryByRole("group")).toBeNull();
+    fireEvent.click(buttons[0]);
+    expect(hass.turnOff).toHaveBeenCalledTimes(1);
+  });
+
+  it("off: « Éteint », a tap turns it on", () => {
+    hass.state = "off";
+    render(<LightTile entry={ENTRY} compact />);
+    const button = screen.getByRole("button", {
+      name: "Bureau : éteint — allumer",
+    });
+    fireEvent.click(button);
+    expect(hass.turnOn).toHaveBeenCalledTimes(1);
+  });
+
+  it("socket lost: « Hors ligne », disabled (AD-6)", () => {
+    hass.connectionStatus = "disconnected";
+    render(<LightTile entry={ENTRY} compact />);
+    const button = screen.getByRole("button");
+    expect(button).toBeDisabled();
+    expect(button.textContent).toContain("Hors ligne");
+  });
+});
