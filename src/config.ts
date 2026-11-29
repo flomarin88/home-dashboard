@@ -55,3 +55,24 @@ export const CAMERA_CONNECT_TIMEOUT_MS = 15_000;
  * Never reuse another domain's timeout (5 s lights, 120 s house A/C).
  */
 export const TESLA_COMMAND_TIMEOUT_MS = 60_000;
+
+/**
+ * Charge-limit tiers on `/tesla` (Story 12.3, decision D1 of Florian,
+ * 2026-11-29): 80 % for every day, 100 % before a long trip. Any other limit
+ * set in the Tesla app still reads, with no tier highlighted.
+ */
+export const TESLA_CHARGE_LIMIT_STEPS: readonly number[] = [80, 100];
+
+/**
+ * Charge current bounds (Story 12.3, Florian's addition): 8 A minimum, 16 A
+ * maximum — the parking charger delivers 16 A at most. Also bounded by the
+ * entity's own min / max.
+ */
+export const TESLA_CURRENT_MIN_A = 8;
+export const TESLA_CURRENT_MAX_A = 16;
+
+/**
+ * −/+ on the charge current stay local; ONE command leaves this long after
+ * the last tap (Story 12.3), so three taps do not wake the car three times.
+ */
+export const TESLA_CURRENT_COMMIT_MS = 1500;

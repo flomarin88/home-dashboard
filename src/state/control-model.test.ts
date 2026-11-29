@@ -7,6 +7,7 @@ import {
   makeTeslaClimateModel,
   teslaSwitchModel,
   teslaSelectModel,
+  teslaNumberModel,
 } from "./control-model";
 import { TESLA_COMMAND_TIMEOUT_MS } from "../config";
 
@@ -169,5 +170,24 @@ describe("Tesla models (Story 12.2, AD-19b)", () => {
       serviceData: { option: "medium" },
     });
     expect(teslaSelectModel.isConverged("medium", "medium")).toBe(true);
+  });
+});
+
+describe("teslaNumberModel (Story 12.3)", () => {
+  it("converges NUMERICALLY: HA's « 80.0 » reaches the target « 80 »", () => {
+    expect(teslaNumberModel.isConverged("80", "80.0")).toBe(true);
+    expect(teslaNumberModel.isConverged("16", "16")).toBe(true);
+    expect(teslaNumberModel.isConverged("80", "90")).toBe(false);
+    expect(teslaNumberModel.isConverged("80", "unavailable")).toBe(false);
+  });
+
+  it("set_value with the value (HA coerces it), the vehicle's timeout", () => {
+    const setValue = vi.fn();
+    const entity = {
+      service: { setValue },
+    } as unknown as HassEntityWithService<"number">;
+    teslaNumberModel.apply(entity, "12");
+    expect(setValue).toHaveBeenCalledWith({ serviceData: { value: "12" } });
+    expect(teslaNumberModel.timeoutMs).toBe(TESLA_COMMAND_TIMEOUT_MS);
   });
 });

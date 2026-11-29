@@ -25,6 +25,8 @@ vi.mock("@hakit/core", () => {
     en_charge: "charging",
     temps_avant_la_charge_complete: "2026-11-29T05:10:00Z",
     limite_de_recharge: "100",
+    courant_de_recharge: "16",
+    recharge: "on",
     puissance_du_chargeur: "11.4",
     vitesse_de_charge: "72.6",
     energie_de_charge_ajoutee: "127.4",
@@ -68,7 +70,11 @@ vi.mock("@hakit/core", () => {
             ? { temperature: 28, hvac_modes: ["off", "heat_cool"] }
             : role in options
               ? { options: options[role] }
-              : {},
+              : role === "limite_de_recharge"
+                ? { min: 50, max: 100 }
+                : role === "courant_de_recharge"
+                  ? { min: 0, max: 32 }
+                  : {},
         // Story 12.2: the cabin commands call entity.service.* (no-ops).
         service: new Proxy({}, { get: () => () => Promise.resolve() }),
       };
@@ -136,7 +142,11 @@ describe("TeslaDetail — fits 1024×748 with the maximum known content (WebKit)
     act(() => {
       getAllByText("Dégivrage")[0].closest("button")!.click();
     });
-    expect(getAllByText("Réveil de la voiture…").length).toBeGreaterThan(0);
+    // 12.3: the charge button waking too (the Recharge card at its highest).
+    act(() => {
+      getAllByText("Arrêter la charge")[0].closest("button")!.click();
+    });
+    expect(getAllByText("Réveil de la voiture…").length).toBe(2);
     await settle();
     console.info(
       [

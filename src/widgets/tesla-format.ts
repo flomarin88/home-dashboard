@@ -259,3 +259,24 @@ export function commandStatus({
   if (pending) return asleep ? "Réveil de la voiture…" : "Envoi…";
   return failed ? "Voiture injoignable" : null;
 }
+
+/**
+ * Which charge gesture `/tesla` offers (Story 12.3, D3): « Arrêter » while
+ * charging, « Lancer » while plugged and paused, nothing otherwise — a
+ * button that would do nothing is worse than none. Unplugged, the sentence
+ * says why (Nielsen 9). `complete` and `no_power` already read on the card.
+ */
+export function chargeAction({
+  state,
+  cable,
+}: {
+  state: State;
+  cable: State;
+}): { action: "start" | "stop" | null; reason: string | null } {
+  if (cable === "off" || state === "disconnected")
+    return { action: null, reason: "Branchez la voiture pour charger" };
+  if (state === "charging" || state === "starting")
+    return { action: "stop", reason: null };
+  if (state === "stopped") return { action: "start", reason: null };
+  return { action: null, reason: null };
+}

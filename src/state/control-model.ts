@@ -145,3 +145,22 @@ export const teslaSelectModel: ControlModel<"select", string> = {
   apply: (entity, target) =>
     entity.service.selectOption({ serviceData: { option: target } }),
 };
+
+/**
+ * Tesla `number` settings — the charge limit and the charge current (Story
+ * 12.3). The target is the value as text (a state token, like every model);
+ * convergence is NUMERIC because HA may echo « 80.0 » for « 80 » — a text
+ * comparison would end every tier in « Voiture injoignable ».
+ */
+export const teslaNumberModel: ControlModel<"number", string> = {
+  domain: "number",
+  timeoutMs: TESLA_COMMAND_TIMEOUT_MS,
+  isConverged: (target, state) => {
+    const t = Number(target);
+    const s = Number(state);
+    return Number.isFinite(t) && Number.isFinite(s) && t === s;
+  },
+  apply: (entity, target) =>
+    // HA coerces the value itself (`vol.Coerce(float)`); @hakit types it as text.
+    entity.service.setValue({ serviceData: { value: target } }),
+};

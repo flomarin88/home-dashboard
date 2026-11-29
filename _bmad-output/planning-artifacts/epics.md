@@ -590,7 +590,7 @@ _(Feature Tesla — HA-natif, intégration Tesla Fleet ; ajouté 2026-10-03)_
 FR-T1: **Tesla en un coup d'œil (accueil)** — une **carte en colonne droite** (UX-DR38, SCP 2026-11-27) donne **niveau de batterie, autonomie, état de recharge** (fin, limite, puissance) et la température de l'habitacle, et ne parle de verrou, portières, vitres ou coffres **que s'ils sont anormaux** ; **lecture seule** ; tap → page `/tesla`.
 FR-T2: **Page détail `/tesla`** — trois cartes **Recharge / Confort / État**, sans scroll ; lecture seule en 12.1, contrôles ajoutés par 12.2-12.4.
 FR-T3: **Préconditionnement** — climatisation (marche/arrêt + consigne), dégivrage, sièges avant et volant chauffants, pilotés depuis `/tesla` **et, pour la clim de l'habitacle, depuis la carte de l'accueil** (consigne choisie localement, **un seul envoi** au toucher « Lancer la clim à N° », pour un seul réveil) avec un état intermédiaire **« réveil de la voiture »** (AD-19).
-FR-T4: **Recharge** — limite de recharge **par paliers** et marche/arrêt de la recharge, depuis `/tesla` (AD-19).
+FR-T4: **Recharge** — limite de recharge **par paliers** (80 / 100 %), **ampérage** (8 à 16 A, pas de 1 A), marche/arrêt de la recharge et **planning de recharge en lecture**, depuis `/tesla` (AD-19). _(Élargi par Florian le 2026-11-29, story 12.3 : ampérage et planning.)_
 FR-T5 _(transverse)_: **Gestes exclus du kiosque** — klaxon, appel de phares, « faire péter », HomeLink, **conduite sans clé**, ouverture des coffres, de la trappe et des vitres, **déverrouillage**, lecteur multimédia, mise à jour logicielle : **non mappés**, donc impossibles par construction. Raison : écran mural partagé, accessible aux enfants, sans undo possible sur ces gestes (un coffre avant ouvert ne se referme pas à distance ; la conduite sans clé autorise un démarrage sans téléphone). Décision Florian 2026-10-03.
 FR-H1: **Ambiance à tendance** — chaque pièce Netatmo montre sa température colorée selon l'écart à sa référence (consigne de la clim pour l'étage, **objectif fixe 20° pour le Salon**), l'écart en texte (« +1,6° / clim »), une flèche de tendance sur 1 h, et le CO₂ coloré (seuils 1000/2000) avec sa flèche. _(SCP 2026-11-27)_
 FR-H2: **Scènes** — une rangée de scènes HA déclenchées d'un toucher, avec undo (transfert de FR5 / Epic 3). _(SCP 2026-11-27)_
@@ -1216,7 +1216,7 @@ So that je prépare un long trajet sans ouvrir l'appli Tesla.
 
 **Given** la carte Recharge
 **When** je choisis une limite
-**Then** elle se choisit **par paliers** (valeurs à confirmer avec Florian, défaut 80 / 90 / 100 %), cibles ≥ 48px, avec le même flux réveil → convergence que 12.2
+**Then** elle se choisit **par paliers** (**80 / 100 %**, confirmés par Florian le 2026-11-29), cibles ≥ 48px, avec le même flux réveil → convergence que 12.2 ; l'**ampérage** se règle de 8 à 16 A par pas de 1 A (une commande après le dernier toucher), et le **planning de recharge** de la voiture s'affiche en lecture ; ces gestes vivent sur `/tesla` seulement (la carte de l'accueil reste en lecture de la recharge) et, tant qu'une commande de recharge attend la voiture, les trois commandes de recharge sont bloquées (décisions de Florian, 2026-11-29)
 
 **Given** le câble débranché
 **When** la carte se rend

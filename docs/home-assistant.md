@@ -765,6 +765,30 @@ et affiche « Voiture injoignable ».
 × 2 remplacera les 60 s), le réveil automatique par l'intégration, les attributs de la clim
 (`hvac_modes`, `min_temp`, `max_temp`, `target_temp_step`) et les `options` des trois `select`.
 
+### Recharge (Story 12.3)
+
+Sur la carte Recharge de `/tesla` seulement (l'accueil reste en lecture) :
+
+| Geste                                                                                                 | Entité                                     | Service                                                         |
+| ----------------------------------------------------------------------------------------------------- | ------------------------------------------ | --------------------------------------------------------------- |
+| Limite **80 % / 100 %** (paliers, `TESLA_CHARGE_LIMIT_STEPS`)                                         | `number.parking_tesla_limite_de_recharge`  | `number.set_value`                                              |
+| Ampérage **8 à 16 A**, pas de 1 A (`TESLA_CURRENT_MIN_A` / `MAX_A`, et les `min` / `max` de l'entité) | `number.parking_tesla_courant_de_recharge` | `number.set_value`, **une** commande 1,5 s après le dernier −/+ |
+| « Lancer la charge » / « Arrêter la charge »                                                          | `switch.parking_tesla_recharge`            | `switch.turn_on` / `turn_off`                                   |
+
+Le geste marche / arrêt n'est proposé que s'il a un effet : « Arrêter » en charge, « Lancer » branchée
+en pause ; câble débranché → « Branchez la voiture pour charger » ; charge terminée ou borne sans
+courant → rien (l'état est déjà lu). Même flux que 12.2 : « Réveil de la voiture… », « Voiture
+injoignable », commandes bloquées pendant l'attente. Une limite réglée dans l'appli hors des paliers
+(85 %) reste lue telle quelle, sans palier mis en avant.
+
+Le verrou du câble (`lock.parking_tesla_verrou_du_cable_de_recharge`) et la commande de la trappe
+restent **non mappés** (FR-T5).
+
+**Planning de recharge (affichage demandé par Florian)** : bloqué. Aucune entité du relevé du
+2026-10-03 ne porte la recharge programmée de la voiture. À chercher (Outils de développement →
+États, filtre `parking_tesla`, entités désactivées de l'intégration comprises) ; une fois l'id et
+son format connus, la carte Recharge l'affichera en lecture.
+
 ### Sommeil (Task 0 de la story 12.1, à observer)
 
 - La **sentinelle** (`switch.parking_tesla_mode_sentinelle`, `on` aujourd'hui) empêche la voiture

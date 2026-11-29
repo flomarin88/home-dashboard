@@ -244,6 +244,8 @@ Claude Opus 5.5 (claude-opus-5-5), dev-story du 2026-11-28.
 
 ## Change Log
 
+- 2026-11-29 — Florian valide le blocage des commandes de la clim pendant une commande en attente (décision D4 de 12.3).
+
 - 2026-11-28 — **dev-story** : commandes de l'habitacle sur la carte et sur `/tesla`, état « Réveil de la voiture… », « Voiture injoignable », tests unitaires et WebKit, doc ; revue en contexte frais : 2 P1 et 6 P2 corrigés. Statut review ; Task 0 (voiture), preuve iPad + voiture et validation du blocage pendant le réveil dus.
 
 - 2026-11-28 — D1 à D4 ratifiés par Florian (D1 option 1 : rangée de commandes à la place de la ligne Habitacle, alerte dans le titre).

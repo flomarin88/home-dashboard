@@ -5,13 +5,20 @@ import { teslaConfig } from "../entities";
 import { useOptimisticControl } from "../hakit/useOptimisticControl";
 import { useOptimisticAttr } from "../hakit/useOptimisticAttr";
 import {
+  TESLA_CHARGE_LIMIT_STEPS,
+  TESLA_CURRENT_COMMIT_MS,
+  TESLA_CURRENT_MAX_A,
+  TESLA_CURRENT_MIN_A,
+} from "../config";
+import {
   makeTeslaClimateModel,
+  teslaNumberModel,
   teslaSelectModel,
   teslaSwitchModel,
   type TeslaClimateTarget,
 } from "../state/control-model";
 import { clampSetpoint, parseTemp } from "./climate-status";
-import { commandStatus } from "./tesla-format";
+import { chargeAction, commandStatus } from "./tesla-format";
 
 /** Default setpoint when HA has none yet (decision of the story, AC 4). */
 const DEFAULT_SETPOINT = 21;
@@ -56,12 +63,41 @@ export interface SelectControl extends CommandState {
   select: (option: string) => void;
 }
 
+export interface ChargeLimitControl extends CommandState {
+  /** The limit (optimistic from the tap), or null if unknown. */
+  readonly value: number | null;
+  /** The tiers offered (80 / 100 %), within the entity's min / max. */
+  readonly steps: readonly number[];
+  select: (step: number) => void;
+}
+
+export interface ChargeCurrentControl extends CommandState {
+  /** Amps shown: the local draft while tapping, else HA's (optimistic). */
+  readonly value: number | null;
+  readonly min: number;
+  readonly max: number;
+  /** Local; ONE command leaves `TESLA_CURRENT_COMMIT_MS` after the last tap. */
+  bump: (dir: 1 | -1) => void;
+}
+
+export interface ChargeControl extends CommandState {
+  /** The gesture offered, or none (D3). */
+  readonly action: "start" | "stop" | null;
+  /** Why there is none, when that helps (« Branchez la voiture… »). */
+  readonly reason: string | null;
+  run: () => void;
+}
+
 export interface TeslaControls {
   readonly climate: ClimateControl;
   readonly defrost: SwitchControl;
   readonly seatLeft: SelectControl;
   readonly seatRight: SelectControl;
   readonly steeringWheel: SelectControl;
+  /** Story 12.3 — `/tesla` only (D2). */
+  readonly chargeLimit: ChargeLimitControl;
+  readonly chargeCurrent: ChargeCurrentControl;
+  readonly charge: ChargeControl;
 }
 
 /**
@@ -76,9 +112,14 @@ export interface TeslaControls {
 export function useTeslaControls({
   asleep,
   offline,
+  chargingState = null,
+  cable = null,
 }: {
   asleep: boolean;
   offline: boolean;
+  /** For the charge gesture (12.3): `sensor.…_en_charge` and the cable. */
+  chargingState?: string | null;
+  cable?: string | null;
 }): TeslaControls {
   const t = teslaConfig();
 
@@ -198,12 +239,79 @@ export function useTeslaControls({
     },
   };
 
+  // ── Charge (Story 12.3) ────────────────────────────────────────────────
+  // While ANY charge command waits, all three charge controls are blocked
+  // (AC 5): a second send to a car that is waking is exactly what D4 avoids.
+  // The current's commit timer reads this ref when it fires.
+  const chargeBlockedRef = useRef(false);
+  const limitPart = useChargeLimit(t.chargeLimit, asleep, offline);
+  const currentPart = useChargeCurrent(
+    t.chargeCurrent,
+    asleep,
+    offline,
+    chargeBlockedRef,
+  );
+  const sw = useOptimisticControl(
+    t.chargeSwitch as EntityName,
+    teslaSwitchModel,
+  );
+  const chargeBusy = limitPart.pending || currentPart.pending || sw.isPending;
+  chargeBlockedRef.current = offline || chargeBusy;
+
+  const chargeLimit: ChargeLimitControl = {
+    ...limitPart.control,
+    disabled: limitPart.control.disabled || chargeBusy,
+    select: (step) => {
+      if (!chargeBusy) limitPart.control.select(step);
+    },
+  };
+  const chargeCurrent: ChargeCurrentControl = {
+    ...currentPart.control,
+    disabled: currentPart.control.disabled || chargeBusy,
+    bump: (dir) => {
+      if (!chargeBusy) currentPart.control.bump(dir);
+    },
+  };
+
+  const { action, reason } = chargeAction({ state: chargingState, cable });
+  // The switch can echo before `sensor.…_en_charge` refreshes: once the
+  // switch already says what the action asks for, the request is in — no
+  // live « Arrêter » inviting a second send (review P1-1).
+  const requested =
+    (action === "stop" && sw.displayState === "off") ||
+    (action === "start" && sw.displayState === "on");
+  const pendingStatus = commandStatus({
+    pending: sw.isPending,
+    failed: sw.failed,
+    asleep,
+  });
+  const chargeDisabled = offline || sw.isStale || chargeBusy || requested;
+  const charge: ChargeControl = {
+    action,
+    reason,
+    status:
+      pendingStatus ??
+      (requested
+        ? action === "stop"
+          ? "Arrêt demandé"
+          : "Charge demandée"
+        : null),
+    disabled: chargeDisabled,
+    run: () => {
+      if (chargeDisabled || !action) return;
+      sw.send(action === "start" ? "on" : "off");
+    },
+  };
+
   return {
     climate,
     defrost,
     seatLeft: useSelectControl(t.seatLeft, asleep, offline),
     seatRight: useSelectControl(t.seatRight, asleep, offline),
     steeringWheel: useSelectControl(t.steeringWheel, asleep, offline),
+    chargeLimit,
+    chargeCurrent,
+    charge,
   };
 }
 
@@ -229,6 +337,145 @@ function useSelectControl(
     disabled,
     select: (option) => {
       if (!disabled && options.includes(option)) ctl.send(option);
+    },
+  };
+}
+
+const num = (v: unknown): number | null => {
+  const n = typeof v === "number" ? v : Number(v);
+  return v != null && v !== "" && Number.isFinite(n) ? n : null;
+};
+
+/** The entity's own bounds (`number` attributes min / max). */
+function useNumberBounds(id: string): {
+  min: number | null;
+  max: number | null;
+} {
+  const entity = useEntity(id as EntityName, { returnNullIfNotFound: true });
+  const attrs = (entity?.attributes ?? {}) as { min?: unknown; max?: unknown };
+  return { min: num(attrs.min), max: num(attrs.max) };
+}
+
+/** The charge limit, by tiers (12.3, D1): one tap = one command. */
+function useChargeLimit(
+  id: string,
+  asleep: boolean,
+  offline: boolean,
+): { control: ChargeLimitControl; pending: boolean } {
+  const { min, max } = useNumberBounds(id);
+  const ctl = useOptimisticControl(id as EntityName, teslaNumberModel);
+  const value = num(ctl.displayState);
+  const steps = TESLA_CHARGE_LIMIT_STEPS.filter(
+    (s) => (min == null || s >= min) && (max == null || s <= max),
+  );
+  const disabled = offline || ctl.isStale || ctl.isPending;
+  return {
+    pending: ctl.isPending,
+    control: {
+      value,
+      steps,
+      status: commandStatus({
+        pending: ctl.isPending,
+        failed: ctl.failed,
+        asleep,
+      }),
+      disabled,
+      select: (step) => {
+        if (!disabled && step !== value && steps.includes(step))
+          ctl.send(String(step));
+      },
+    },
+  };
+}
+
+/**
+ * The charge current (12.3, Florian's addition): −/+ edit a LOCAL draft;
+ * ONE command leaves `TESLA_CURRENT_COMMIT_MS` after the last tap, so a few
+ * taps never wake the car several times. Bounded by 8-16 A and the entity.
+ *
+ * Review fixes: a change of HA's value during the draft (Tesla app) drops the
+ * draft and wins (P2-2); the commit re-checks the LIVE value and whether the
+ * controls are blocked (offline, a charge command waiting — P2-1, P2-4);
+ * leaving the page mid-draft still sends the chosen value (P2-3).
+ */
+function useChargeCurrent(
+  id: string,
+  asleep: boolean,
+  offline: boolean,
+  blockedRef: { readonly current: boolean },
+): { control: ChargeCurrentControl; pending: boolean } {
+  const bounds = useNumberBounds(id);
+  const ctl = useOptimisticControl(id as EntityName, teslaNumberModel);
+  const [draft, setDraft] = useState<number | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingNext = useRef<number | null>(null);
+  const confirmed = num(ctl.displayState);
+  const confirmedRef = useRef(confirmed);
+  const sendRef = useRef(ctl.send);
+  useEffect(() => {
+    sendRef.current = ctl.send;
+    confirmedRef.current = confirmed;
+  });
+
+  const commit = () => {
+    timer.current = null;
+    const next = pendingNext.current;
+    pendingNext.current = null;
+    setDraft(null);
+    if (next == null || blockedRef.current) return;
+    if (next !== confirmedRef.current) sendRef.current(String(next));
+  };
+
+  // HA's value moved (Tesla app, another screen): it wins over the draft.
+  useEffect(() => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    pendingNext.current = null;
+    setDraft(null);
+  }, [confirmed]);
+
+  // Leaving mid-draft: send what the user chose rather than drop it.
+  useEffect(
+    () => () => {
+      if (timer.current) {
+        clearTimeout(timer.current);
+        const next = pendingNext.current;
+        if (
+          next != null &&
+          !blockedRef.current &&
+          next !== confirmedRef.current
+        )
+          sendRef.current(String(next));
+      }
+    },
+    [blockedRef],
+  );
+
+  const min = Math.max(TESLA_CURRENT_MIN_A, bounds.min ?? TESLA_CURRENT_MIN_A);
+  const max = Math.min(TESLA_CURRENT_MAX_A, bounds.max ?? TESLA_CURRENT_MAX_A);
+  const value = draft ?? confirmed;
+  const disabled = offline || ctl.isStale || ctl.isPending;
+  return {
+    pending: ctl.isPending,
+    control: {
+      value,
+      min,
+      max,
+      status: commandStatus({
+        pending: ctl.isPending,
+        failed: ctl.failed,
+        asleep,
+      }),
+      disabled,
+      bump: (dir) => {
+        if (disabled) return;
+        const base = value ?? min;
+        const next = Math.min(max, Math.max(min, Math.round(base) + dir));
+        pendingNext.current = next;
+        setDraft(next);
+        if (timer.current) clearTimeout(timer.current);
+        timer.current = setTimeout(commit, TESLA_CURRENT_COMMIT_MS);
+      },
     },
   };
 }

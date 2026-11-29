@@ -16,6 +16,7 @@ import {
   coverLabel,
   spokenTesla,
   commandStatus,
+  chargeAction,
 } from "./tesla-format";
 
 // TZ pinned to Europe/Paris (vitest.config.ts).
@@ -265,5 +266,40 @@ describe("commandStatus (Story 12.2, AD-19b)", () => {
     expect(
       commandStatus({ pending: false, failed: false, asleep: false }),
     ).toBeNull();
+  });
+});
+
+describe("chargeAction (Story 12.3, D3)", () => {
+  it("charging → « Arrêter », paused → « Lancer »", () => {
+    expect(chargeAction({ state: "charging", cable: "on" })).toEqual({
+      action: "stop",
+      reason: null,
+    });
+    expect(chargeAction({ state: "starting", cable: "on" }).action).toBe(
+      "stop",
+    );
+    expect(chargeAction({ state: "stopped", cable: "on" })).toEqual({
+      action: "start",
+      reason: null,
+    });
+  });
+
+  it("unplugged: no gesture, and the sentence that says why (Nielsen 9)", () => {
+    const unplugged = {
+      action: null,
+      reason: "Branchez la voiture pour charger",
+    };
+    expect(chargeAction({ state: "disconnected", cable: "off" })).toEqual(
+      unplugged,
+    );
+    expect(chargeAction({ state: "stopped", cable: "off" })).toEqual(unplugged);
+  });
+
+  it("complete, no power or unknown: no gesture (it would do nothing)", () => {
+    for (const state of ["complete", "no_power", "unavailable", null])
+      expect(chargeAction({ state, cable: "on" })).toEqual({
+        action: null,
+        reason: null,
+      });
   });
 });

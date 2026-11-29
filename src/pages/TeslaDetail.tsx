@@ -62,6 +62,8 @@ export function TeslaDetailContent() {
   const c = useTeslaControls({
     asleep: t.status === "off",
     offline: t.offline,
+    chargingState: t.chargingState,
+    cable: t.cable,
   });
   const level = parseBattery(t.hero.value);
   const km = roundKm(t.range);
@@ -124,7 +126,6 @@ export function TeslaDetailContent() {
                 />
               ) : null}
             </div>
-            <Row label="Limite">{limit != null ? `${limit} %` : "—"}</Row>
             <Row label="Pleine à">{endsAt}</Row>
             <Row label="Puissance">
               {t.chargingState === "charging" && Number.isFinite(power)
@@ -135,6 +136,97 @@ export function TeslaDetailContent() {
             <Row label="Câble">
               {onOffLabel(t.cable, "Branché", "Débranché")}
             </Row>
+            {/* Story 12.3: the charge controls (D1 tiers, current, on/off). */}
+            <div className="flex flex-col gap-1">
+              <CommandLabel
+                label="Limite de charge"
+                state={
+                  c.chargeLimit.value != null
+                    ? `${c.chargeLimit.value} %`
+                    : limit != null
+                      ? `${limit} %`
+                      : "—"
+                }
+                status={c.chargeLimit.status}
+              />
+              <Segments
+                label="Limite de charge"
+                options={c.chargeLimit.steps.map((v) => ({
+                  value: String(v),
+                  label: `${v} %`,
+                }))}
+                active={
+                  c.chargeLimit.value != null
+                    ? String(c.chargeLimit.value)
+                    : null
+                }
+                disabled={c.chargeLimit.disabled}
+                onSelect={(v) => c.chargeLimit.select(Number(v))}
+              />
+            </div>
+            {/* The value reads once, between −/+ (review P2-8); the label
+                carries only the command's status. */}
+            <CommandLabel
+              label="Ampérage"
+              state=""
+              status={c.chargeCurrent.status}
+            />
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                aria-label="Baisser l'ampérage"
+                disabled={
+                  c.chargeCurrent.disabled ||
+                  (c.chargeCurrent.value ?? 0) <= c.chargeCurrent.min
+                }
+                onClick={() => c.chargeCurrent.bump(-1)}
+                className={STEP}
+              >
+                −
+              </button>
+              <span className="min-w-0 flex-1 text-center text-title font-semibold tabular-nums">
+                {c.chargeCurrent.value != null
+                  ? `${c.chargeCurrent.value} A`
+                  : "—"}
+              </span>
+              <button
+                type="button"
+                aria-label="Monter l'ampérage"
+                disabled={
+                  c.chargeCurrent.disabled ||
+                  (c.chargeCurrent.value ?? Infinity) >= c.chargeCurrent.max
+                }
+                onClick={() => c.chargeCurrent.bump(1)}
+                className={STEP}
+              >
+                +
+              </button>
+            </div>
+            {c.charge.action ? (
+              <>
+                {/* The button keeps its name; the status reads above it, in
+                    a live region (review P2-5). */}
+                {c.charge.status ? (
+                  <CommandLabel
+                    label="Charge"
+                    state=""
+                    status={c.charge.status}
+                  />
+                ) : null}
+                <button
+                  type="button"
+                  disabled={c.charge.disabled}
+                  onClick={c.charge.run}
+                  className="inline-flex h-[52px] items-center justify-center gap-2 rounded-md border border-tile-border bg-tile-fill px-3 text-label font-semibold text-text disabled:opacity-40"
+                >
+                  {c.charge.action === "stop"
+                    ? "Arrêter la charge"
+                    : "Lancer la charge"}
+                </button>
+              </>
+            ) : c.charge.reason ? (
+              <p className="text-label text-text-muted">{c.charge.reason}</p>
+            ) : null}
           </div>
         </SectionCard>
 
@@ -281,30 +373,62 @@ function Heater({ label, control }: { label: string; control: SelectControl }) {
         state={seatHeatLabel(control.value)}
         status={control.status}
       />
-      <div
-        role="group"
-        aria-label={label}
-        className="grid gap-1"
-        style={{
-          gridTemplateColumns: `repeat(${Math.max(1, control.options.length)}, minmax(0, 1fr))`,
-        }}
-      >
-        {control.options.map((o) => {
-          const active = o === control.value;
-          return (
-            <button
-              key={o}
-              type="button"
-              aria-pressed={active}
-              disabled={control.disabled}
-              onClick={() => control.select(o)}
-              className={`h-12 min-w-0 truncate rounded-md px-1 text-label disabled:opacity-40 ${active ? "border-2 border-accent-climate bg-accent-climate/15 font-semibold" : "border border-tile-border bg-tile-fill"}`}
-            >
-              {seatHeatLabel(o)}
-            </button>
-          );
-        })}
-      </div>
+      <Segments
+        label={label}
+        options={control.options.map((o) => ({
+          value: o,
+          label: seatHeatLabel(o),
+        }))}
+        active={control.value}
+        disabled={control.disabled}
+        onSelect={control.select}
+      />
+    </div>
+  );
+}
+
+/**
+ * Segmented choice (heaters 12.2, charge-limit tiers 12.3): the active
+ * segment is marked by a thicker outline and `aria-pressed`, never by colour
+ * alone; the group carries its name for VoiceOver.
+ */
+function Segments({
+  label,
+  options,
+  active,
+  disabled,
+  onSelect,
+}: {
+  label: string;
+  options: readonly { value: string; label: string }[];
+  active: string | null;
+  disabled: boolean;
+  onSelect: (value: string) => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className="grid gap-1"
+      style={{
+        gridTemplateColumns: `repeat(${Math.max(1, options.length)}, minmax(0, 1fr))`,
+      }}
+    >
+      {options.map((o) => {
+        const on = o.value === active;
+        return (
+          <button
+            key={o.value}
+            type="button"
+            aria-pressed={on}
+            disabled={disabled}
+            onClick={() => onSelect(o.value)}
+            className={`h-12 min-w-0 truncate rounded-md px-1 text-label disabled:opacity-40 ${on ? "border-2 border-accent-climate bg-accent-climate/15 font-semibold" : "border border-tile-border bg-tile-fill"}`}
+          >
+            {o.label}
+          </button>
+        );
+      })}
     </div>
   );
 }

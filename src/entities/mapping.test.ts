@@ -472,16 +472,26 @@ describe("tesla mapping (Story 12.1)", () => {
       "update.parking_tesla_mise_a_jour",
       "cover.parking_tesla_vitres",
       "lock.parking_tesla_verrou_du_cable_de_recharge",
-      "switch.parking_tesla_recharge",
       "device_tracker.parking_tesla_destination",
       "sensor.parking_tesla_distance_jusqu_a_l_arrivee",
       "sensor.parking_tesla_temps_pour_arriver",
       "binary_sensor.parking_tesla_utilisateur_present",
       "sensor.parking_tesla_tension_du_chargeur",
       "sensor.parking_tesla_courant_du_chargeur",
-      "number.parking_tesla_courant_de_recharge",
     ];
     for (const id of forbidden) expect(ids()).not.toContain(id);
+    // The charge-cable lock stays out (FR-T5): a kiosk must never release it.
+    expect(ids()).not.toContain(
+      "lock.parking_tesla_verrou_du_cable_de_recharge",
+    );
+  });
+
+  it("maps the charge switch and the charge current, reserved since 2026-10-03 (Story 12.3)", () => {
+    const t = teslaConfig();
+    expect(t.chargeSwitch).toBe("switch.parking_tesla_recharge");
+    expect(t.chargeCurrent).toBe("number.parking_tesla_courant_de_recharge");
+    expect(auxEntityIds()).toContain(t.chargeSwitch);
+    expect(auxEntityIds()).toContain(t.chargeCurrent);
   });
 
   it("keeps the car OUT of ENTITIES, so climate() still returns the upstairs A/C (AD-19c)", () => {

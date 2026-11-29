@@ -14,6 +14,7 @@ const ha = vi.hoisted(() => ({
     turnOn: vi.fn(),
     turnOff: vi.fn(),
     selectOption: vi.fn(),
+    setValue: vi.fn(),
   },
 }));
 
@@ -35,7 +36,7 @@ vi.mock("@hakit/core", () => ({
 
 import { TeslaDetail, TeslaDetailContent } from "./TeslaDetail";
 import { usePendingStore } from "../state/pending";
-import { fireEvent } from "@testing-library/react";
+import { fireEvent, act } from "@testing-library/react";
 
 const P = "parking_tesla";
 const S = (r: string) => `sensor.${P}_${r}`;
@@ -48,6 +49,8 @@ function full(): Record<string, string> {
     [S("en_charge")]: "charging",
     [S("temps_avant_la_charge_complete")]: "2026-11-29T05:10:00Z",
     [`number.${P}_limite_de_recharge`]: "80",
+    [`number.${P}_courant_de_recharge`]: "16",
+    [`switch.${P}_recharge`]: "on",
     [S("puissance_du_chargeur")]: "7.2",
     [S("vitesse_de_charge")]: "38.4",
     [S("energie_de_charge_ajoutee")]: "12.4",
@@ -107,6 +110,8 @@ beforeEach(() => {
       options: ["off", "low", "medium", "high"],
     },
     [`select.${P}_volant_chauffant`]: { options: ["off", "low", "high"] },
+    [`number.${P}_limite_de_recharge`]: { min: 50, max: 100 },
+    [`number.${P}_courant_de_recharge`]: { min: 0, max: 32 },
   };
   usePendingStore.setState({ byId: {} });
   for (const fn of Object.values(ha.svc)) fn.mockClear();
@@ -119,7 +124,8 @@ describe("TeslaDetail (Story 12.1, UX-DR33) — read-only", () => {
     expect(c.textContent).toContain("70 %");
     expect(c.textContent).toContain("347 km");
     expect(within(c).getByText("En charge")).toBeTruthy();
-    expect(row("Recharge", "Limite")).toBe("80 %");
+    // 12.3: the limit reads on the « Limite de charge » command label.
+    expect(row("Recharge", "Limite de charge")).toBe("80 %");
     expect(row("Recharge", "Pleine à")).toBe("06:10");
     expect(row("Recharge", "Puissance")).toBe("7.2 kW · +38 km/h");
     // Same kWh format as the electricity widgets (`formatKwh`, fr-FR).
@@ -150,10 +156,78 @@ describe("TeslaDetail (Story 12.1, UX-DR33) — read-only", () => {
     expect(row("État", "Emplacement")).toBe("À la maison");
   });
 
-  it("Recharge and État stay read-only: no button in them (12.3 / 12.4 later)", () => {
+  it("État stays read-only: no button in it (12.4 later)", () => {
     page();
-    expect(within(card("Recharge")).queryAllByRole("button")).toHaveLength(0);
     expect(within(card("État")).queryAllByRole("button")).toHaveLength(0);
+  });
+
+  it("Recharge (12.3): the 80 / 100 % tiers, one tap = one command", () => {
+    page();
+    const tiers = within(card("Recharge")).getByRole("group", {
+      name: "Limite de charge",
+    });
+    const buttons = within(tiers).getAllByRole("button");
+    expect(buttons.map((b) => b.textContent)).toEqual(["80 %", "100 %"]);
+    expect(buttons[0].getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(buttons[1]);
+    expect(ha.svc.setValue).toHaveBeenCalledOnce();
+    expect(ha.svc.setValue).toHaveBeenCalledWith({
+      serviceData: { value: "100" },
+    });
+  });
+
+  it("Recharge: the current, −/+ local, one command after the last tap", () => {
+    vi.useFakeTimers();
+    page();
+    const c = card("Recharge");
+    // The value reads once, between −/+ (12.3 review P2-8).
+    expect(within(c).getByText("16 A")).toBeTruthy();
+    // At 16 A, « + » is already at the maximum.
+    expect(
+      within(c).getByRole("button", { name: "Monter l'ampérage" }),
+    ).toBeDisabled();
+    fireEvent.click(
+      within(c).getByRole("button", { name: "Baisser l'ampérage" }),
+    );
+    fireEvent.click(
+      within(c).getByRole("button", { name: "Baisser l'ampérage" }),
+    );
+    expect(ha.svc.setValue).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(1500));
+    expect(ha.svc.setValue).toHaveBeenCalledOnce();
+    expect(ha.svc.setValue).toHaveBeenCalledWith({
+      serviceData: { value: "14" },
+    });
+    vi.useRealTimers();
+  });
+
+  it("Recharge: « Arrêter la charge » while charging", () => {
+    page();
+    fireEvent.click(
+      within(card("Recharge")).getByRole("button", {
+        name: "Arrêter la charge",
+      }),
+    );
+    expect(ha.svc.turnOff).toHaveBeenCalledOnce();
+  });
+
+  it("Recharge: unplugged → no charge button, the sentence instead", () => {
+    ha.states[S("en_charge")] = "disconnected";
+    ha.states[B("cable_de_charge")] = "off";
+    page();
+    const c = card("Recharge");
+    expect(within(c).queryByRole("button", { name: /la charge$/ })).toBeNull();
+    expect(
+      within(c).getByText("Branchez la voiture pour charger"),
+    ).toBeTruthy();
+  });
+
+  it("Recharge: complete → no charge button (it would do nothing)", () => {
+    ha.states[S("en_charge")] = "complete";
+    page();
+    expect(
+      within(card("Recharge")).queryByRole("button", { name: /la charge$/ }),
+    ).toBeNull();
   });
 
   it("Habitacle (12.2): −/+ while off is local, « Lancer » sends ONE command", () => {
@@ -201,11 +275,12 @@ describe("TeslaDetail (Story 12.1, UX-DR33) — read-only", () => {
     expect(within(c).getAllByRole("button", { name: "Moyen" })).toHaveLength(2);
   });
 
-  it("offline: every cabin command is disabled", () => {
+  it("offline: every cabin and charge command is disabled", () => {
     ha.states[S("niveau_de_batterie")] = "unavailable";
     page();
-    for (const b of within(card("Habitacle")).getAllByRole("button"))
-      expect(b).toBeDisabled();
+    for (const title of ["Habitacle", "Recharge"])
+      for (const b of within(card(title)).getAllByRole("button"))
+        expect(b).toBeDisabled();
   });
 
   it("charge end unavailable → « — », and never « Hors ligne »", () => {

@@ -6,6 +6,9 @@ const CLIMATE = `climate.${P}_climatisation`;
 const DEFROST = `switch.${P}_degivrage`;
 const SEAT_L = `select.${P}_chauffage_du_siege_avant_gauche`;
 const WHEEL = `select.${P}_volant_chauffant`;
+const LIMIT = `number.${P}_limite_de_recharge`;
+const CURRENT = `number.${P}_courant_de_recharge`;
+const CHARGE = `switch.${P}_recharge`;
 
 const ha = vi.hoisted(() => ({
   connectionStatus: "connected" as string,
@@ -43,6 +46,7 @@ const spies = () => ({
   turnOn: vi.fn(),
   turnOff: vi.fn(),
   selectOption: vi.fn(),
+  setValue: vi.fn(),
 });
 
 beforeEach(() => {
@@ -54,6 +58,9 @@ beforeEach(() => {
     [DEFROST]: "off",
     [SEAT_L]: "off",
     [WHEEL]: "off",
+    [LIMIT]: "80",
+    [CURRENT]: "16",
+    [CHARGE]: "off",
   };
   ha.attrs = {
     [CLIMATE]: {
@@ -65,12 +72,17 @@ beforeEach(() => {
     },
     [SEAT_L]: { options: ["off", "low", "medium", "high"] },
     [WHEEL]: { options: ["off", "low", "high"] },
+    [LIMIT]: { min: 50, max: 100 },
+    [CURRENT]: { min: 0, max: 32 },
   };
   ha.svc = {
     [CLIMATE]: spies(),
     [DEFROST]: spies(),
     [SEAT_L]: spies(),
     [WHEEL]: spies(),
+    [LIMIT]: spies(),
+    [CURRENT]: spies(),
+    [CHARGE]: spies(),
   };
   ha.climateSvc.setTemperature.mockClear();
 });
@@ -243,5 +255,219 @@ describe("useTeslaControls — defrost, seats, wheel (AC 7)", () => {
     const { result } = setup(false);
     act(() => result.current.steeringWheel.select("medium"));
     expect(ha.svc[WHEEL].selectOption).not.toHaveBeenCalled();
+  });
+});
+
+const setupCharge = (chargingState: string, cable = "on", asleep = false) =>
+  renderHook(() =>
+    useTeslaControls({ asleep, offline: false, chargingState, cable }),
+  );
+
+describe("useTeslaControls — charge limit (Story 12.3, D1)", () => {
+  it("offers the 80 / 100 % tiers; one tap = ONE set_value", () => {
+    const { result } = setupCharge("stopped");
+    expect(result.current.chargeLimit.steps).toEqual([80, 100]);
+    expect(result.current.chargeLimit.value).toBe(80);
+    act(() => result.current.chargeLimit.select(100));
+    expect(ha.svc[LIMIT].setValue).toHaveBeenCalledOnce();
+    expect(ha.svc[LIMIT].setValue).toHaveBeenCalledWith({
+      serviceData: { value: "100" },
+    });
+    expect(result.current.chargeLimit.value).toBe(100); // optimistic
+  });
+
+  it("a limit set elsewhere (85 %) reads as is, no tier is it", () => {
+    ha.states[LIMIT] = "85";
+    const { result } = setupCharge("stopped");
+    expect(result.current.chargeLimit.value).toBe(85);
+    expect(result.current.chargeLimit.steps).not.toContain(85);
+  });
+
+  it("asleep: « Réveil de la voiture… », then blocked until the echo (D4)", () => {
+    const { result } = setupCharge("stopped", "on", true);
+    act(() => result.current.chargeLimit.select(100));
+    expect(result.current.chargeLimit.status).toBe("Réveil de la voiture…");
+    expect(result.current.chargeLimit.disabled).toBe(true);
+    act(() => result.current.chargeLimit.select(80));
+    expect(ha.svc[LIMIT].setValue).toHaveBeenCalledOnce();
+  });
+});
+
+describe("useTeslaControls — charge current (Story 12.3, Florian's addition)", () => {
+  it("−/+ stay local; ONE set_value after the last tap, with the final value", () => {
+    const { result } = setupCharge("charging");
+    act(() => result.current.chargeCurrent.bump(-1));
+    act(() => result.current.chargeCurrent.bump(-1));
+    act(() => result.current.chargeCurrent.bump(-1));
+    expect(result.current.chargeCurrent.value).toBe(13);
+    act(() => vi.advanceTimersByTime(1499));
+    expect(ha.svc[CURRENT].setValue).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(1));
+    expect(ha.svc[CURRENT].setValue).toHaveBeenCalledOnce();
+    expect(ha.svc[CURRENT].setValue).toHaveBeenCalledWith({
+      serviceData: { value: "13" },
+    });
+  });
+
+  it("bounded to 8-16 A, even when the entity allows more", () => {
+    const { result } = setupCharge("charging");
+    expect(result.current.chargeCurrent.max).toBe(16);
+    expect(result.current.chargeCurrent.min).toBe(8);
+    act(() => result.current.chargeCurrent.bump(1));
+    expect(result.current.chargeCurrent.value).toBe(16);
+    for (let i = 0; i < 12; i++)
+      act(() => result.current.chargeCurrent.bump(-1));
+    expect(result.current.chargeCurrent.value).toBe(8);
+  });
+
+  it("back to HA's own value before the commit: nothing is sent", () => {
+    const { result } = setupCharge("charging");
+    act(() => result.current.chargeCurrent.bump(-1));
+    act(() => result.current.chargeCurrent.bump(1));
+    act(() => vi.advanceTimersByTime(2000));
+    expect(ha.svc[CURRENT].setValue).not.toHaveBeenCalled();
+  });
+
+  it("a value changed in the Tesla app shows (no stale draft)", () => {
+    const { result, rerender } = setupCharge("charging");
+    ha.states[CURRENT] = "10";
+    rerender();
+    expect(result.current.chargeCurrent.value).toBe(10);
+  });
+});
+
+describe("useTeslaControls — charge on / off (Story 12.3, D3)", () => {
+  it("charging → stop sends turn_off; paused → start sends turn_on", () => {
+    // A consistent car: the switch is on while it charges, off when paused.
+    ha.states[CHARGE] = "on";
+    const { result } = setupCharge("charging");
+    expect(result.current.charge.action).toBe("stop");
+    act(() => result.current.charge.run());
+    expect(ha.svc[CHARGE].turnOff).toHaveBeenCalledOnce();
+    ha.states[CHARGE] = "off";
+    const paused = setupCharge("stopped");
+    expect(paused.result.current.charge.action).toBe("start");
+    act(() => paused.result.current.charge.run());
+    expect(ha.svc[CHARGE].turnOn).toHaveBeenCalledOnce();
+  });
+
+  it("unplugged: no gesture, the sentence, and run() sends nothing", () => {
+    const { result } = setupCharge("disconnected", "off");
+    expect(result.current.charge.action).toBeNull();
+    expect(result.current.charge.reason).toBe(
+      "Branchez la voiture pour charger",
+    );
+    act(() => result.current.charge.run());
+    expect(ha.svc[CHARGE].turnOn).not.toHaveBeenCalled();
+    expect(ha.svc[CHARGE].turnOff).not.toHaveBeenCalled();
+  });
+
+  it("offline: every charge gesture is disabled", () => {
+    const { result } = renderHook(() =>
+      useTeslaControls({
+        asleep: false,
+        offline: true,
+        chargingState: "charging",
+        cable: "on",
+      }),
+    );
+    expect(result.current.charge.disabled).toBe(true);
+    expect(result.current.chargeLimit.disabled).toBe(true);
+    expect(result.current.chargeCurrent.disabled).toBe(true);
+    act(() => result.current.charge.run());
+    act(() => result.current.chargeLimit.select(100));
+    act(() => result.current.chargeCurrent.bump(-1));
+    act(() => vi.advanceTimersByTime(2000));
+    expect(ha.svc[CHARGE].turnOff).not.toHaveBeenCalled();
+    expect(ha.svc[LIMIT].setValue).not.toHaveBeenCalled();
+    expect(ha.svc[CURRENT].setValue).not.toHaveBeenCalled();
+  });
+});
+
+describe("useTeslaControls — charge, review fixes (Story 12.3)", () => {
+  it("after a successful stop, the switch says off while the sensor still says charging: no live « Arrêter » (P1-1)", () => {
+    ha.states[CHARGE] = "off"; // the switch echoed, the sensor not yet
+    const { result } = setupCharge("charging");
+    expect(result.current.charge.disabled).toBe(true);
+    expect(result.current.charge.status).toBe("Arrêt demandé");
+    act(() => result.current.charge.run());
+    expect(ha.svc[CHARGE].turnOff).not.toHaveBeenCalled();
+  });
+
+  it("after a successful start (switch on, sensor still paused): « Charge demandée », blocked", () => {
+    ha.states[CHARGE] = "on";
+    const { result } = setupCharge("stopped");
+    expect(result.current.charge.disabled).toBe(true);
+    expect(result.current.charge.status).toBe("Charge demandée");
+  });
+
+  it("while ANY charge command waits, all three charge controls are blocked (P1-2, AC 5)", () => {
+    const { result } = setupCharge("charging", "on", true);
+    act(() => result.current.chargeLimit.select(100));
+    expect(result.current.charge.disabled).toBe(true);
+    expect(result.current.chargeCurrent.disabled).toBe(true);
+    act(() => result.current.charge.run());
+    act(() => result.current.chargeCurrent.bump(-1));
+    act(() => vi.advanceTimersByTime(2000));
+    expect(ha.svc[CHARGE].turnOff).not.toHaveBeenCalled();
+    expect(ha.svc[CURRENT].setValue).not.toHaveBeenCalled();
+  });
+
+  it("a Tesla-app change DURING the draft wins: draft dropped, nothing sent (P2-2)", () => {
+    const { result, rerender } = setupCharge("charging");
+    act(() => result.current.chargeCurrent.bump(-1)); // draft 15
+    ha.states[CURRENT] = "10";
+    rerender();
+    expect(result.current.chargeCurrent.value).toBe(10);
+    act(() => vi.advanceTimersByTime(2000));
+    expect(ha.svc[CURRENT].setValue).not.toHaveBeenCalled();
+  });
+
+  it("going offline during the draft: the commit does not leave (P2-4)", () => {
+    const { result, rerender } = renderHook(
+      ({ o }) =>
+        useTeslaControls({
+          asleep: false,
+          offline: o,
+          chargingState: "charging",
+          cable: "on",
+        }),
+      { initialProps: { o: false } },
+    );
+    act(() => result.current.chargeCurrent.bump(-1));
+    rerender({ o: true });
+    act(() => vi.advanceTimersByTime(2000));
+    expect(ha.svc[CURRENT].setValue).not.toHaveBeenCalled();
+  });
+
+  it("leaving the page during the draft still sends the chosen value (P2-3)", () => {
+    const { result, unmount } = setupCharge("charging");
+    act(() => result.current.chargeCurrent.bump(-1));
+    unmount();
+    expect(ha.svc[CURRENT].setValue).toHaveBeenCalledWith({
+      serviceData: { value: "15" },
+    });
+  });
+
+  it("the entity's own bounds win: tiers above its max and amps above its max are not offered (P2-6)", () => {
+    ha.attrs[LIMIT] = { min: 50, max: 90 };
+    ha.attrs[CURRENT] = { min: 0, max: 13 };
+    ha.states[CURRENT] = "13";
+    const { result } = setupCharge("charging");
+    expect(result.current.chargeLimit.steps).toEqual([80]);
+    expect(result.current.chargeCurrent.max).toBe(13);
+    act(() => result.current.chargeCurrent.bump(1));
+    expect(result.current.chargeCurrent.value).toBe(13);
+  });
+
+  it("a float echo (« 15.0 ») converges the current command", () => {
+    const { result, rerender } = setupCharge("charging");
+    act(() => result.current.chargeCurrent.bump(-1));
+    act(() => vi.advanceTimersByTime(1500));
+    expect(result.current.chargeCurrent.status).toBe("Envoi…");
+    ha.states[CURRENT] = "15.0";
+    rerender();
+    expect(result.current.chargeCurrent.status).toBeNull();
+    expect(result.current.chargeCurrent.value).toBe(15);
   });
 });

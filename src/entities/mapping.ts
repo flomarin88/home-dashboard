@@ -644,10 +644,10 @@ export function camerasConfig(): CamerasConfig {
  * Deliberately NOT mapped (FR-T5 — impossible by construction, a shared wall
  * screen within children's reach, no undo): horn, flash lights, « faire
  * péter », HomeLink, keyless driving, the windows / trunks / charge-port
- * COMMANDS, unlocking, the media player, the software update, the destination
- * and arrival sensors. Reserved for later stories, not mapped here: the wake
- * button (12.2), the charge switch and the WRITE of the limit / current
- * (12.3). The location tracker carries lat/long attributes: only its state
+ * COMMANDS, unlocking, the charge-cable lock, the media player, the software
+ * update, the destination and arrival sensors. Not mapped: the wake button
+ * (the integration wakes the car itself, 12.2). The charge switch and the
+ * charge current, reserved since 2026-10-03, are mapped since 12.3. The location tracker carries lat/long attributes: only its state
  * (`home` / zone) is ever read.
  */
 export interface TeslaConfig {
@@ -666,6 +666,16 @@ export interface TeslaConfig {
   /** Energy added during the LAST charging session (kWh). */
   readonly energyAdded: string;
   readonly cable: string;
+  /**
+   * Charge on / off (`switch`, Story 12.3) — reserved since 2026-10-03, mapped
+   * in 12.3. Commanded only from `/tesla`, never from the home card.
+   */
+  readonly chargeSwitch: string;
+  /**
+   * Charge current (`number`, A, Story 12.3, Florian's addition) — set from
+   * `/tesla` between 8 and 16 A (the parking charger's maximum).
+   */
+  readonly chargeCurrent: string;
   /** `binary_sensor` on = online, off = asleep (AD-19a). */
   readonly online: string;
   readonly insideTemp: string;
@@ -696,6 +706,8 @@ const TESLA: TeslaConfig = {
   chargeRate: "sensor.parking_tesla_vitesse_de_charge",
   energyAdded: "sensor.parking_tesla_energie_de_charge_ajoutee",
   cable: "binary_sensor.parking_tesla_cable_de_charge",
+  chargeSwitch: "switch.parking_tesla_recharge",
+  chargeCurrent: "number.parking_tesla_courant_de_recharge",
   online: "binary_sensor.parking_tesla_statut",
   insideTemp: "sensor.parking_tesla_temperature_interieure",
   outsideTemp: "sensor.parking_tesla_temperature_exterieure",
