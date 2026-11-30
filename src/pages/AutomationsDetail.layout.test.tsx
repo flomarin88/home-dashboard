@@ -25,7 +25,17 @@ vi.mock("@hakit/core", () => ({
     last_changed: "2026-11-28T22:41:00Z",
     last_updated: "2026-11-28T22:41:00Z",
     attributes: id.startsWith("automation.")
-      ? { last_triggered: "2026-11-28T22:41:00Z" }
+      ? {
+          // Yesterday 23:41 local, whatever day the suite runs: « hier 23:41 »,
+          // the widest last-run text (a fixed date read « 28 nov. » from
+          // 2026-11-30 on — found in 13.4).
+          last_triggered: (() => {
+            const d = new Date();
+            d.setDate(d.getDate() - 1);
+            d.setHours(23, 41, 0, 0);
+            return d.toISOString();
+          })(),
+        }
       : { entity_id: ["light.salon"] },
     service: new Proxy({}, { get: () => () => Promise.resolve() }),
   }),

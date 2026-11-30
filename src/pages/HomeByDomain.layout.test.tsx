@@ -98,7 +98,17 @@ vi.mock("@hakit/core", () => {
       if (id.startsWith("scene.") || id.startsWith("script."))
         return entity("2026-11-28T22:00:00Z", { entity_id: ["light.salon"] });
       if (id.startsWith("automation."))
-        return entity("off", { last_triggered: "2026-11-28T22:41:00Z" });
+        return entity("off", {
+          // Yesterday 23:41 local, whatever day the suite runs: « hier 23:41 »,
+          // the widest last-run text (a fixed date read « 28 nov. » from
+          // 2026-11-30 on — found in 13.4).
+          last_triggered: (() => {
+            const d = new Date();
+            d.setDate(d.getDate() - 1);
+            d.setHours(23, 41, 0, 0);
+            return d.toISOString();
+          })(),
+        });
       if (id.includes("parking_tesla")) {
         const v = tesla(id);
         return v === undefined ? null : entity(v);
