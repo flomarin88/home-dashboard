@@ -12,11 +12,12 @@ const HEADING = <Skeleton className="mb-[2px] h-[18px] w-24" />;
  * same rule — the scenes / automations CONFIG, never HA state — so
  * connecting → connected has no layout jump.
  *
- * Heights measured in WebKit on 2026-11-29 (`HomeByDomain.layout.test.tsx`):
- * A/C 162, room row 76; Tesla card 211 (2 columns) / 281 (narrow, 3 columns),
- * Extérieur 132; Maison tiles 129 · 196 · 56 (2 columns) or 59 · 59 · 56
- * (compact, 3 columns); scenes card 314 (2×3 buttons of 76), automation row
- * 62. Approximate by nature: the fonts differ on the iPad. Outside the
+ * Heights measured in WebKit on 2026-11-29 / 2026-11-30
+ * (`HomeByDomain.layout.test.tsx`): A/C 162, room row 72 (13.4), lights
+ * summary 66 under the Ambiance card (13.4); Tesla card 211 (2 columns) / 281
+ * (narrow, 3 columns), Extérieur 132; Maison tiles 129 · 56 (2 columns) or
+ * 59 · 56 (compact, 3 columns) — the light left Maison in 13.4; scenes card
+ * 314 (2×3 buttons of 76), automation row 62. Approximate by nature: the fonts differ on the iPad. Outside the
  * provider, so no HA hooks. Never blank (NFR4/AD-6).
  */
 export function ConnectingZones() {
@@ -26,12 +27,18 @@ export function ConnectingZones() {
       data-testid="connecting-grid"
       className={`grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-grid-gap ${HOME_COLUMNS[three ? 3 : 2]}`}
     >
-      <div data-testid="connecting-col" className={`${CARD} flex-1`}>
-        {HEADING}
-        <Skeleton className="h-[162px] w-full rounded-md" />
-        {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-[76px] w-full rounded-md" />
-        ))}
+      <div
+        data-testid="connecting-col"
+        className="flex min-h-0 flex-col gap-tile-gap"
+      >
+        <div className={`${CARD} flex-1`}>
+          {HEADING}
+          <Skeleton className="h-[162px] w-full rounded-md" />
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-[72px] w-full rounded-md" />
+          ))}
+        </div>
+        <Skeleton className="h-[66px] w-full flex-none rounded-md" />
       </div>
 
       {three ? (
@@ -69,13 +76,11 @@ export function ConnectingZones() {
           {three ? (
             <div className="grid grid-cols-2 items-start gap-tile-gap">
               <Skeleton className="h-[59px] w-full rounded-md" />
-              <Skeleton className="h-[59px] w-full rounded-md" />
               <Skeleton className="h-14 w-full rounded-md" />
             </div>
           ) : (
-            <div className="grid grid-cols-3 items-start gap-tile-gap">
+            <div className="grid grid-cols-2 items-start gap-tile-gap">
               <Skeleton className="h-[129px] w-full rounded-md" />
-              <Skeleton className="h-[196px] w-full rounded-md" />
               <Skeleton className="h-14 w-full rounded-md" />
             </div>
           )}

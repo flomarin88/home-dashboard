@@ -46,3 +46,11 @@ describe("App routes — /automatisations (Story 13.3, AC 7)", () => {
     expect(screen.getByText(PAGE)).toBeInTheDocument();
   });
 });
+
+describe("App routes — /lumieres (Story 13.4, AC 4)", () => {
+  it("is always mounted (the Bureau light is configured)", () => {
+    window.history.pushState({}, "", "/#/lumieres");
+    render(<App />);
+    expect(screen.getByText("Lumières non configurées.")).toBeInTheDocument();
+  });
+});

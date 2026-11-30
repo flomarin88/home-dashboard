@@ -26,6 +26,15 @@ export function ThermometerIcon({ size = 14 }: { size?: number }) {
   );
 }
 
+/** Bulb — the lights summary tile and `/lumieres` (Story 13.4). */
+export function BulbIcon({ size = 14 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} {...svgProps}>
+      <path d="M9 18h6M10 21h4M12 2a7 7 0 0 0-4 12c.6.6 1 1.3 1 2h6c0-.7.4-1.4 1-2a7 7 0 0 0-4-12z" />
+    </svg>
+  );
+}
+
 /** House — the « Maison » section. */
 export function HouseIcon({ size = 14 }: { size?: number }) {
   return (

@@ -145,7 +145,7 @@ export function RoomRow({ room }: { room: RoomId }) {
       type="button"
       onClick={() => navigate(`/room/${room}`)}
       className={[
-        "flex h-[76px] w-full shrink-0 cursor-pointer flex-col justify-center rounded-md border bg-tile-fill px-3 text-left",
+        "flex h-[72px] w-full shrink-0 cursor-pointer flex-col justify-center rounded-md border bg-tile-fill px-3 text-left",
         // One border-colour + one text-colour per state — never stack
         // conflicting utilities (Story 1.2 cascade lesson).
         offline

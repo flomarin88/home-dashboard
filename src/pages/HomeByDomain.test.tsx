@@ -37,18 +37,8 @@ vi.mock("../widgets/VacuumTile", () => ({
 vi.mock("../widgets/CoursesTile", () => ({
   CoursesTile: () => <div>stub:courses</div>,
 }));
-vi.mock("../widgets/LightTile", () => ({
-  LightTile: ({
-    entry,
-    compact,
-  }: {
-    entry: { entityId: string };
-    compact?: boolean;
-  }) => (
-    <div data-compact={String(Boolean(compact))}>
-      stub:light:{entry.entityId}
-    </div>
-  ),
+vi.mock("../widgets/LightsSummaryTile", () => ({
+  LightsSummaryTile: () => <div>stub:lights-summary</div>,
 }));
 vi.mock("../widgets/PlantTile", () => ({
   PlantTile: () => <div>stub:plant</div>,
@@ -64,7 +54,6 @@ vi.mock("../widgets/OutdoorCard", () => ({
 
 import { HomeByDomain } from "./HomeByDomain";
 import { HOME_COLUMNS } from "./home-columns";
-import { lights } from "../entities";
 
 beforeEach(() => {
   cfg.scenes = [];
@@ -118,17 +107,25 @@ describe("HomeByDomain (Story 13.1 — domain columns)", () => {
     ).toBeTruthy();
   });
 
-  it("puts vacuum, every mapped light and watering in Maison (D2)", () => {
+  it("puts vacuum and watering in Maison, no light tile there any more (13.4)", () => {
     render(<HomeByDomain />);
     const [, right] = screen.getAllByTestId("home-col");
     expect(within(right).getByText("stub:vacuum")).toBeInTheDocument();
     expect(within(right).getByText("stub:plant")).toBeInTheDocument();
-    expect(lights().length).toBeGreaterThan(0);
-    for (const l of lights()) {
-      expect(
-        within(right).getByText(`stub:light:${l.entityId}`),
-      ).toBeInTheDocument();
-    }
+    expect(within(right).queryByText("stub:lights-summary")).toBeNull();
+  });
+
+  it("puts the lights summary under the Ambiance card, in a 2-column row (13.4, D1)", () => {
+    render(<HomeByDomain />);
+    const [left] = screen.getAllByTestId("home-col");
+    const tile = within(left).getByText("stub:lights-summary");
+    const row = tile.parentElement!;
+    expect(row.className).toContain("grid-cols-2");
+    // The row comes right after the Ambiance card, last in the column.
+    expect(left.lastElementChild).toBe(row);
+    expect(
+      row.previousElementSibling!.querySelector("h2, h3")?.textContent,
+    ).toBe("Ambiance");
   });
 
   it("no longer shows the groceries tile (Florian, 2026-11-28: room for the Tesla card)", () => {
@@ -136,10 +133,11 @@ describe("HomeByDomain (Story 13.1 — domain columns)", () => {
     expect(screen.queryByText("stub:courses")).toBeNull();
   });
 
-  it("lays « Maison » out in 3 columns: vacuum, light and watering on one row (Story 12.1, D1)", () => {
+  it("lays « Maison » out in 2 columns: vacuum and watering on one row (13.4)", () => {
     render(<HomeByDomain />);
     const grid = screen.getByText("stub:vacuum").parentElement!;
-    expect(grid.className).toContain("grid-cols-3");
+    expect(grid.className).toContain("grid-cols-2");
+    expect(grid.children).toHaveLength(2);
   });
 
   it("renders no placeholder for the domains still to come", () => {
@@ -185,10 +183,12 @@ describe("HomeByDomain — 2 ↔ 3 columns from the config (Story 13.3, AC 2)", 
     render(<HomeByDomain />);
     expect(screen.getByText("stub:tesla").dataset.narrow).toBe("true");
     expect(screen.getByText("stub:vacuum").dataset.compact).toBe("true");
-    for (const l of lights())
-      expect(screen.getByText(`stub:light:${l.entityId}`).dataset.compact).toBe(
-        "true",
-      );
+    // The lights summary stays under Ambiance, in the left column (13.4).
+    expect(
+      within(screen.getAllByTestId("home-col")[0]).getByText(
+        "stub:lights-summary",
+      ),
+    ).toBeInTheDocument();
     const grid = screen.getByText("stub:vacuum").parentElement!;
     expect(grid.className).toContain("grid-cols-2");
     expect(grid.className).not.toContain("grid-cols-3");

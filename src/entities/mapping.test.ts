@@ -7,6 +7,8 @@ import {
   roomSensors,
   sensor,
   lights,
+  lightsOnFloor,
+  LIGHTS_PAGE_FLOORS,
   vacuum,
   climate,
   electricityConfig,
@@ -325,6 +327,24 @@ describe("lights mapping (FR2)", () => {
     expect(bureau).toBeDefined();
     expect(bureau?.label).toBe("Bureau");
     expect(bureau?.placeholder).toBeUndefined();
+  });
+
+  it("gives every light its floor and kid flag (Story 13.4, AC 1)", () => {
+    for (const l of lights()) {
+      expect(["rdc", "etage1"], l.entityId).toContain(l.floor);
+      expect(typeof l.kid, l.entityId).toBe("boolean");
+    }
+    const bureau = lights().find((l) => l.entityId === "light.bureau_elgato");
+    expect(bureau?.floor).toBe("rdc");
+    expect(bureau?.kid).toBe(false);
+  });
+
+  it("groups the lights by floor, RDC first on the page (Story 13.4, D2)", () => {
+    expect(LIGHTS_PAGE_FLOORS).toEqual(["rdc", "etage1"]);
+    expect(lightsOnFloor("rdc").map((l) => l.entityId)).toEqual([
+      "light.bureau_elgato",
+    ]);
+    expect(lightsOnFloor("etage1")).toEqual([]);
   });
 });
 

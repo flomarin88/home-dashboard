@@ -20,6 +20,7 @@ import { AgendaDetail } from "./pages/AgendaDetail";
 import { CamerasDetail } from "./pages/CamerasDetail";
 import { TeslaDetail } from "./pages/TeslaDetail";
 import { AutomationsDetail } from "./pages/AutomationsDetail";
+import { LightsDetail } from "./pages/LightsDetail";
 import { hasCentreColumn } from "./widgets/centre-column";
 
 function AppRoutes() {
@@ -35,6 +36,7 @@ function AppRoutes() {
       <Route path="/agenda" element={<AgendaDetail />} />
       <Route path="/cameras" element={<CamerasDetail />} />
       <Route path="/tesla" element={<TeslaDetail />} />
+      <Route path="/lumieres" element={<LightsDetail />} />
       {/* Story 13.3: only when the config lists a scene or an automation. */}
       {hasCentreColumn() ? (
         <Route path="/automatisations" element={<AutomationsDetail />} />

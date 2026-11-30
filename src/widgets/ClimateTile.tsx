@@ -56,8 +56,8 @@ export function ClimateTile({ entry }: { entry: EntityEntry }) {
       <TileHeader icon={<ClimateIcon />} title="Climatisation" />
 
       {/* Temperature — the only thing the tile controls. Powered off → the
-          control block greys out, same treatment as the Bureau tile
-          (`LightTile`): header and running summary stay legible, only the
+          control block greys out, same treatment as a light card
+          (`LightCard`, `/lumieres`): header and running summary stay legible, only the
           control dims. The dim has to live HERE because the tile reuses
           `SetpointStepper` alone, not the wrapping <div> of `ClimateControls`
           that carries it on the detail page — which is why the tile had the

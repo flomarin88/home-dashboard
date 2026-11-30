@@ -206,6 +206,21 @@ _Source: U1 rework (2026-07-20) — floor pills replaced by a floor-grouped home
 
 ## TD-9 — L'invariant de hauteur du kiosque n'est gardé par aucun test · severity: medium · ✅ test posé (13.1), étendu (13.6)
 
+> **✅ Étendu à la tuile Lumières et à `/lumieres` (13.4, 2026-11-30)** : le harnais de l'accueil
+> vérifie en plus que **chaque carte contient son propre contenu** (la carte Ambiance, `flex-1
+min-h-0` au-dessus de la tuile, aurait pu rétrécir et glisser ses lignes sous la tuile sans que
+> la mesure de colonne le voie — c'est ce que ce contrôle a montré avant les leviers : 15 px), et
+> que la tuile de résumé tient dans la colonne sans texte coupé (« 7 allumées », « Hors ligne »),
+> bouton ≥ 48 px. Leviers utilisés, dans l'ordre de la story : tuile en ligne pleine largeur
+> (66 px), écart Ambiance → tuile à 10 px, lignes de pièce à 72 px. Marges mesurées (WebKit
+> desktop) : **dans la carte Ambiance 5 px** (2 et 3 colonnes ; 89,5 px socket perdue), colonne
+> droite **75 px** (2 colonnes) et **71 px** (3 colonnes) depuis que la lumière a quitté Maison,
+> centre 11 px (inchangé). `/lumieres` (`LightsDetail.layout.test.tsx`, 7 lumières allumées à
+> 100 %, toutes réglables, deux enfants) : **11 px** sous les rangées. **La colonne gauche n'a
+> plus de place** : la tuile Volets de la 13.5, à côté de Lumières sous sa forme verticale
+> (~110 px au lieu de 66), demandera ~45 px de plus — à trancher en 13.5 (la colonne droite en
+> a 71).
+
 > **✅ Étendu à l'accueil en 3 colonnes et à `/automatisations` (13.3, 2026-11-29)** :
 > `HomeByDomain.layout.test.tsx` mesure en plus la variante 3 colonnes (config de test maximale :
 > 6 scènes et 3 automatisations aux noms de la longueur maximale admise par la config, tous les

@@ -1,7 +1,7 @@
 import { RoomRow } from "../widgets/RoomRow";
 import { VacuumTile } from "../widgets/VacuumTile";
 import { ClimateTile } from "../widgets/ClimateTile";
-import { LightTile } from "../widgets/LightTile";
+import { LightsSummaryTile } from "../widgets/LightsSummaryTile";
 import { PlantTile } from "../widgets/PlantTile";
 import { OutdoorCard } from "../widgets/OutdoorCard";
 import { TeslaCard } from "../widgets/TeslaCard";
@@ -28,6 +28,8 @@ const AMBIANCE_ROOMS: readonly RoomId[] = [
  *
  * Columns, picked from the literal `HOME_COLUMNS` table by how many are present:
  * - left « Ambiance » (312px): the A/C tile, then one compact `RoomRow` per room;
+ *   under the card, the row of summary tiles (Story 13.4, D1: mock v3) — the
+ *   lights tile, full width until the shutters tile of 13.5 shares the row;
  * - centre « Scènes & automatisations » (Story 13.3): the scenes card, then the
  *   automations card (`flex-1`). Present only when the CONFIG lists a scene or
  *   an automation (`hasCentreColumn`, never HA state: no jump at connection);
@@ -36,14 +38,12 @@ const AMBIANCE_ROOMS: readonly RoomId[] = [
  * - right: the « Tesla » card (Story 12.1, UX-DR38 — read-only, one button to
  *   `/tesla`), then the « Extérieur » camera card (Story 4.2, UX-DR39 — state and
  *   battery only, never an image; hidden without a mapped camera), then
- *   « Maison »: vacuum, the mapped lights (full `LightTile` until
- *   13.4 brings the summary tile + `/lumieres`, decision D2), watering (moved
- *   out of the top bar). « Maison » takes the rest of the height (`flex-1`).
- *   In 3 columns the right column is 292px (D1 of 13.3, mock v3): the Tesla
- *   card goes `narrow` and « Maison » becomes a 2-column grid of compact tiles.
+ *   « Maison »: vacuum and watering (moved out of the top bar), 2 columns; the
+ *   light left it for the summary tile in 13.4. « Maison » takes the rest of
+ *   the height (`flex-1`). In 3 columns the right column is 292px (D1 of 13.3,
+ *   mock v3): the Tesla card goes `narrow` and the Maison tiles go compact.
  *
- * Coming next, each as a card in this frame: lights / shutters summary tiles
- * and pages (13.4, 13.5).
+ * Coming next: the shutters summary tile and page (13.5), beside the lights.
  * No placeholder for any of them: an empty « bientôt » card is noise on a
  * glance screen and would have to be measured against the height budget anyway.
  *
@@ -56,7 +56,7 @@ const AMBIANCE_ROOMS: readonly RoomId[] = [
 export function HomeByDomain() {
   const vacuumEntry = vacuum();
   const climateEntry = climate();
-  const lightEntries = lights();
+  const hasLights = lights().length > 0;
   const three = hasCentreColumn();
 
   return (
@@ -64,9 +64,11 @@ export function HomeByDomain() {
       data-testid="home-grid"
       className={`grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-grid-gap ${HOME_COLUMNS[three ? 3 : 2]}`}
     >
+      {/* Left column: the Ambiance card, then the summary-tile row at the tile
+          gap (10px, not the 14px grid gap): lever 2 of 13.4 (D1), measured. */}
       <div
         data-testid="home-col"
-        className="flex min-h-0 flex-col gap-grid-gap"
+        className="flex min-h-0 flex-col gap-tile-gap"
       >
         <SectionCard
           title="Ambiance"
@@ -80,6 +82,11 @@ export function HomeByDomain() {
             ))}
           </div>
         </SectionCard>
+        {hasLights ? (
+          <div className="grid grid-cols-2 gap-tile-gap">
+            <LightsSummaryTile />
+          </div>
+        ) : null}
       </div>
 
       {three ? (
@@ -103,25 +110,16 @@ export function HomeByDomain() {
           icon={<HouseIcon />}
           className="min-h-0 flex-1"
         >
-          {/* 3 columns (Story 12.1, D1): vacuum, light and watering on ONE row,
-              which frees the height the Tesla card needs at the top of the
-              column. The groceries tile left the home on 2026-11-28 (Florian)
-              for the same reason; `/courses` keeps its route but has no entry
-              from the configured home any more (D2, assumed). Each tile is
-              ~199px wide: measured in WebKit, nothing paints past its edge. */}
-          <div
-            className={
-              three
-                ? "grid grid-cols-2 items-start gap-tile-gap"
-                : "grid grid-cols-3 items-start gap-tile-gap"
-            }
-          >
+          {/* Vacuum and watering on ONE row (Story 12.1, D1; the light left for
+              the summary tile in 13.4), which frees the height the Tesla card
+              needs at the top of the column. The groceries tile left the home
+              on 2026-11-28 (Florian) for the same reason; `/courses` keeps its
+              route but has no entry from the configured home any more (D2,
+              assumed). Measured in WebKit: nothing paints past a tile edge. */}
+          <div className="grid grid-cols-2 items-start gap-tile-gap">
             {vacuumEntry ? (
               <VacuumTile entry={vacuumEntry} compact={three} />
             ) : null}
-            {lightEntries.map((l) => (
-              <LightTile key={l.entityId} entry={l} compact={three} />
-            ))}
             <PlantTile />
           </div>
         </SectionCard>

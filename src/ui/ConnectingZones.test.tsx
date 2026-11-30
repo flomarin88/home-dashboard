@@ -46,6 +46,17 @@ describe("ConnectingZones (Story 13.3, AC 10 — pays TD-12)", () => {
     expect(right.children).toHaveLength(3);
     expect(right.children[0].className).toContain("h-[211px]");
     expect(right.children[1].className).toContain("h-[132px]");
-    expect(right.querySelector(".grid-cols-3")).not.toBeNull();
+    // 13.4: Maison holds 2 tiles (vacuum, watering), the light left it.
+    const maison = right.children[2].querySelector(".grid-cols-2")!;
+    expect(maison.children).toHaveLength(2);
+  });
+
+  it("mirrors the left column (13.4): Ambiance with 72px rows, then the lights summary", () => {
+    render(<ConnectingZones />);
+    const left = screen.getAllByTestId("connecting-col")[0];
+    expect(left.children).toHaveLength(2);
+    const ambiance = left.children[0];
+    expect(ambiance.querySelectorAll(".h-\\[72px\\]")).toHaveLength(4);
+    expect(left.children[1].className).toContain("h-[66px]");
   });
 });

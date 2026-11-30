@@ -1,4 +1,4 @@
-import type { RoomId } from "./rooms";
+import type { Floor, RoomId } from "./rooms";
 
 /**
  * The entity mapping — the single integration contract (AD-7). Each entry ties
@@ -40,6 +40,14 @@ export interface EntityEntry {
    *  cloud integration leaves `current_temperature` null (like vacuum battery),
    *  read for display as a fallback. */
   readonly ambientEntityId?: string;
+  /** Light-only (Story 13.4): the floor its card sits on in `/lumieres`. Not
+   *  derived from `room`: the 4 canonical rooms do not include the Bureau, the
+   *  kitchen or the dining room, and extending `RoomId` would hand rooms
+   *  without sensors to everything that iterates over rooms. Required for
+   *  every light (mapping.test.ts). */
+  readonly floor?: Floor;
+  /** Light-only (Story 13.4): a kid's room — 56px controls (NFR2). */
+  readonly kid?: boolean;
 }
 
 /** Well-formed HA entity_id: `<domain>.<object_id>`. */
@@ -175,6 +183,8 @@ const LIGHTS: readonly EntityEntry[] = [
     domain: "light",
     service: "light.toggle",
     label: "Bureau",
+    floor: "rdc",
+    kid: false,
   },
 ];
 
@@ -252,6 +262,15 @@ export function roomBattery(room: RoomId): string | undefined {
 /** All mapped lights (FR2). Feature stories append to LIGHTS above (AD-7). */
 export function lights(): EntityEntry[] {
   return ENTITIES.filter((e) => e.domain === "light");
+}
+
+/** Floor order of the `/lumieres` page: RDC first, as in mock v3 — the
+ *  reverse of the home's `FLOOR_ORDER` (upstairs first). Story 13.4, D2. */
+export const LIGHTS_PAGE_FLOORS: readonly Floor[] = ["rdc", "etage1"];
+
+/** The lights on one floor, in config order (Story 13.4, D2). */
+export function lightsOnFloor(floor: Floor): EntityEntry[] {
+  return lights().filter((l) => l.floor === floor);
 }
 
 /** The mapped vacuum entity (FR10), or undefined if none. */

@@ -871,6 +871,43 @@ qui tiennent sans coupure, mesurées dans WebKit.
 - Les créer et les modifier se fait dans HA ; le kiosque ne fait que lancer, suspendre et
   réactiver.
 
+## Lumières (Story 13.4)
+
+La tuile de résumé sous la carte Ambiance (« Lumières › · 1 allumée » + « Tout éteindre ») et la
+page `/lumieres`. **Livrées avec une seule lumière**, le Bureau (`light.bureau_elgato`), sur
+décision de Florian (2026-11-30). Chaque lumière ajoutée à `LIGHTS` (`src/entities/mapping.ts`)
+apparaît dans le compte de la tuile et sur la page, sans autre changement de code.
+
+### Ajouter une lumière (Task 0 de la story 13.4)
+
+1. Dans HA : **Outils de développement → États**, filtrer `light.`. Relever l'`entity_id` et,
+   dans ses attributs, `supported_color_modes`.
+2. Ajouter une entrée à `LIGHTS` : `entityId`, `room: "salon"` (champ obligatoire, sans effet
+   sur le placement), `domain: "light"`, `service: "light.toggle"`, `label` (le nom court de la
+   pièce : « Cuisine »), `floor` (`"rdc"` ou `"etage1"`), `kid` (`true` pour Gaspard et Nathan :
+   contrôles de 56 px, NFR2).
+3. Un test exige `floor` et `kid` sur chaque lumière (`mapping.test.ts`).
+
+La page range les lumières par étage, RDC puis Étage, 4 par rangée, dans l'ordre de la config.
+Un étage qui a 2 ou 3 lumières reçoit « Tout l'étage » dans sa 4ᵉ case. Les paliers (25 / 50 /
+75 / 100 %) n'apparaissent que si la lampe gère l'intensité, les teintes (« Chaude / Neutre /
+Froide ») que si elle gère `color_temp`. Une prise on/off n'a que le grand bouton.
+
+### Contrat d'interface (⚠️ le code du dashboard en dépend)
+
+| Geste                                   | Service appelé                                                                      | Lu dans l'état HA                                                                       |
+| --------------------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| « Tout éteindre », « Éteindre l'étage » | **un** `light.turn_off` dont la cible est la liste des lumières allumées            | `state` de chaque lumière                                                               |
+| « Annuler » (toast, ~7 s)               | **un** `light.turn_on` sur les lumières que l'action a éteintes, et seulement elles | —                                                                                       |
+| Grand bouton d'une carte                | `light.turn_on` / `light.turn_off`                                                  | `state`                                                                                 |
+| Paliers, teintes                        | `light.turn_on` + `brightness_pct` / `color_temp_kelvin`                            | `brightness`, `color_temp_kelvin`, `min/max_color_temp_kelvin`, `supported_color_modes` |
+
+- L'annulation rallume sans repasser l'intensité : HA rallume une lampe à sa dernière intensité.
+- La photo pour l'annulation reste dans l'app, quelques secondes : **aucune scène HA** n'est
+  créée (au contraire des scènes de la 13.3, qui touchent des entités que l'app ne connaît pas).
+- **Jamais appelé** : `light.toggle` pour une action groupée (une cible explicite converge de
+  façon déterministe).
+
 ## Caméras — Extérieur et direct (Story 4.2)
 
 Deux caméras **Reolink sur batterie**, « Entrée » et « Jardin », reliées à un **Home Hub Mini**

@@ -9,8 +9,8 @@ import { lightModel } from "../state/control-model";
 // Local light → fast echo; debounce just coalesces a burst of palier taps.
 const LIGHT_DEBOUNCE_MS = 400;
 
-/** Brightness paliers offered on the tile (percent). */
-export const BRIGHTNESS_STEPS = [20, 40, 60, 80, 100] as const;
+/** Brightness paliers of the `/lumieres` card (percent): 4, as in mock v3 (13.4, D4). */
+export const BRIGHTNESS_STEPS = [25, 50, 75, 100] as const;
 
 interface LightAttrs {
   brightness?: number; // 0..255
@@ -88,9 +88,9 @@ export function useLight(entry: EntityEntry): LightState {
   const minK = attrs.min_color_temp_kelvin ?? 2700;
   const maxK = attrs.max_color_temp_kelvin ?? 6500;
   const presets: readonly ColorPreset[] = [
-    { key: "warm", label: "Chaud", kelvin: minK },
+    { key: "warm", label: "Chaude", kelvin: minK },
     { key: "neutral", label: "Neutre", kelvin: Math.round((minK + maxK) / 2) },
-    { key: "cool", label: "Froid", kelvin: maxK },
+    { key: "cool", label: "Froide", kelvin: maxK },
   ];
 
   const on = displayState === "on";

@@ -115,6 +115,11 @@ export function useOptimisticControl<D extends AllDomains, T extends string>(
         if (model.isTransitional?.(confirmedState)) return;
       }
       clearPending(entityId);
+      // The intent may come from ANOTHER widget on the same entity (« Tout
+      // éteindre », 13.4): remember its target, or the late-echo effect
+      // below — which needs one — would leave « Échec » up for good
+      // (review 13.4, P2).
+      lastTarget.current = current.target as T;
       setFailed(true);
     }, delay);
     return () => clearTimeout(timer);

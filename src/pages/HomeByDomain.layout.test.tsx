@@ -50,6 +50,25 @@ vi.mock("../entities", async (orig) => ({
   ...(await orig<typeof import("../entities")>()),
   scenesConfig: () => hass.scenes,
   automationsConfig: () => hass.automations,
+  // Story 13.4: the 7 rooms of mock v3, every light on (« 7 allumées »).
+  lights: () =>
+    [
+      ["bureau", "rdc"],
+      ["salon", "rdc"],
+      ["salle_a_manger", "rdc"],
+      ["cuisine", "rdc"],
+      ["parents", "etage1"],
+      ["gaspard", "etage1"],
+      ["nathan", "etage1"],
+    ].map(([id, floor]) => ({
+      entityId: `light.${id}`,
+      room: "salon",
+      domain: "light",
+      service: "light.toggle",
+      label: id,
+      floor,
+      kid: id === "gaspard" || id === "nathan",
+    })),
 }));
 
 vi.mock("@hakit/core", () => {
@@ -91,92 +110,101 @@ vi.mock("@hakit/core", () => {
     if (role.startsWith("portiere_") || role.startsWith("vitre_")) return "off";
     return undefined;
   };
+  const lookupEntity = (id: string): ReturnType<typeof entity> | null => {
+    // Story 13.3: scenes undoable (they list entities), automations
+    // suspended (the widest pill) and last run yesterday (the widest text).
+    if (id.startsWith("scene.") || id.startsWith("script."))
+      return entity("2026-11-28T22:00:00Z", { entity_id: ["light.salon"] });
+    if (id.startsWith("automation."))
+      return entity("off", {
+        // Yesterday 23:41 local, whatever day the suite runs: « hier 23:41 »,
+        // the widest last-run text (a fixed date read « 28 nov. » from
+        // 2026-11-30 on — found in 13.4).
+        last_triggered: (() => {
+          const d = new Date();
+          d.setDate(d.getDate() - 1);
+          d.setHours(23, 41, 0, 0);
+          return d.toISOString();
+        })(),
+      });
+    if (id.includes("parking_tesla")) {
+      const v = tesla(id);
+      return v === undefined ? null : entity(v);
+    }
+    // Before the room branch: the module batteries are also
+    // `sensor.interieur_*` and must stay visible in the maximum content.
+    // The camera batteries at 100 %, the widest value (Story 4.2).
+    if (id === "sensor.entree_batterie" || id === "sensor.jardin_batterie")
+      return entity("100");
+    // The room modules at 100 %, the widest pill: the room name must still
+    // be whole beside it (« Gaspard » was cut at 80 %, review 13.3).
+    if (/interieur_thermometre_.*_batterie/.test(id)) return entity("100");
+    if (id.includes("batterie")) return entity("80");
+    // Story 4.2: both cameras up, the Entrée detecting a person right now.
+    if (id.startsWith("camera.")) return entity("idle");
+    if (id === "binary_sensor.entree_personne") return entity("on");
+    if (id === "binary_sensor.jardin_personne") return entity("off");
+    if (id.startsWith("sensor.interieur")) {
+      if (!hass.roomsOnline) return entity("unavailable");
+      if (hass.unseen && id.includes(hass.unseen)) return entity("unavailable");
+      // 31.5° vs the A/C's 21° (+10.5° / clim) and vs the Salon's 20°
+      // (+11.5° / obj. 20°): the longest gap texts of the row (13.2).
+      if (id.includes("temperature"))
+        return entity("31.53", { unit_of_measurement: "°C" });
+      if (id.includes("carbone"))
+        return entity("1240", { unit_of_measurement: "ppm" });
+      if (id.includes("humidite"))
+        return entity("48", { unit_of_measurement: "%" });
+      if (id.includes("noise"))
+        return entity("42", { unit_of_measurement: "dB" });
+    }
+    if (id.startsWith("climate."))
+      return entity("cool", {
+        temperature: 21,
+        current_temperature: 24.5,
+        fan_mode: "auto",
+        swing_mode: "on",
+        hvac_modes: ["off", "cool", "heat", "fan_only", "dry", "auto"],
+        fan_modes: ["auto", "low", "medium", "high"],
+        swing_modes: ["on", "off"],
+        min_temp: 16,
+        max_temp: 30,
+        target_temp_step: 0.5,
+      });
+    if (id.startsWith("vacuum."))
+      return entity("cleaning", { battery_level: 64 });
+    if (id.startsWith("light."))
+      return entity("on", {
+        brightness: 200,
+        supported_color_modes: ["color_temp"],
+        color_mode: "color_temp",
+        color_temp_kelvin: 4000,
+        min_color_temp_kelvin: 2900,
+        max_color_temp_kelvin: 7000,
+      });
+    if (id.startsWith("counter.")) return entity("0");
+    if (id.startsWith("sensor.")) return entity("12");
+    return null;
+  };
   return {
-    useEntity: (id: string) => {
-      // Story 13.3: scenes undoable (they list entities), automations
-      // suspended (the widest pill) and last run yesterday (the widest text).
-      if (id.startsWith("scene.") || id.startsWith("script."))
-        return entity("2026-11-28T22:00:00Z", { entity_id: ["light.salon"] });
-      if (id.startsWith("automation."))
-        return entity("off", {
-          // Yesterday 23:41 local, whatever day the suite runs: « hier 23:41 »,
-          // the widest last-run text (a fixed date read « 28 nov. » from
-          // 2026-11-30 on — found in 13.4).
-          last_triggered: (() => {
-            const d = new Date();
-            d.setDate(d.getDate() - 1);
-            d.setHours(23, 41, 0, 0);
-            return d.toISOString();
-          })(),
-        });
-      if (id.includes("parking_tesla")) {
-        const v = tesla(id);
-        return v === undefined ? null : entity(v);
-      }
-      // Before the room branch: the module batteries are also
-      // `sensor.interieur_*` and must stay visible in the maximum content.
-      // The camera batteries at 100 %, the widest value (Story 4.2).
-      if (id === "sensor.entree_batterie" || id === "sensor.jardin_batterie")
-        return entity("100");
-      // The room modules at 100 %, the widest pill: the room name must still
-      // be whole beside it (« Gaspard » was cut at 80 %, review 13.3).
-      if (/interieur_thermometre_.*_batterie/.test(id)) return entity("100");
-      if (id.includes("batterie")) return entity("80");
-      // Story 4.2: both cameras up, the Entrée detecting a person right now.
-      if (id.startsWith("camera.")) return entity("idle");
-      if (id === "binary_sensor.entree_personne") return entity("on");
-      if (id === "binary_sensor.jardin_personne") return entity("off");
-      if (id.startsWith("sensor.interieur")) {
-        if (!hass.roomsOnline) return entity("unavailable");
-        if (hass.unseen && id.includes(hass.unseen))
-          return entity("unavailable");
-        // 31.5° vs the A/C's 21° (+10.5° / clim) and vs the Salon's 20°
-        // (+11.5° / obj. 20°): the longest gap texts of the row (13.2).
-        if (id.includes("temperature"))
-          return entity("31.53", { unit_of_measurement: "°C" });
-        if (id.includes("carbone"))
-          return entity("1240", { unit_of_measurement: "ppm" });
-        if (id.includes("humidite"))
-          return entity("48", { unit_of_measurement: "%" });
-        if (id.includes("noise"))
-          return entity("42", { unit_of_measurement: "dB" });
-      }
-      if (id.startsWith("climate."))
-        return entity("cool", {
-          temperature: 21,
-          current_temperature: 24.5,
-          fan_mode: "auto",
-          swing_mode: "on",
-          hvac_modes: ["off", "cool", "heat", "fan_only", "dry", "auto"],
-          fan_modes: ["auto", "low", "medium", "high"],
-          swing_modes: ["on", "off"],
-          min_temp: 16,
-          max_temp: 30,
-          target_temp_step: 0.5,
-        });
-      if (id.startsWith("vacuum."))
-        return entity("cleaning", { battery_level: 64 });
-      if (id.startsWith("light."))
-        return entity("on", {
-          brightness: 200,
-          supported_color_modes: ["color_temp"],
-          color_mode: "color_temp",
-          color_temp_kelvin: 4000,
-          min_color_temp_kelvin: 2900,
-          max_color_temp_kelvin: 7000,
-        });
-      if (id.startsWith("counter.")) return entity("0");
-      if (id.startsWith("sensor.")) return entity("12");
-      return null;
-    },
+    useEntity: lookupEntity,
     useHass: (
       selector: (s: {
         connectionStatus: string;
         connection: unknown;
+        entities: Record<string, unknown>;
       }) => unknown,
     ) =>
       selector({
         connectionStatus: hass.connection,
+        // Story 13.4: the lights group reads `entities[id].state`.
+        entities: new Proxy(
+          {},
+          {
+            get: (_, id) =>
+              typeof id === "string" ? lookupEntity(id) : undefined,
+          },
+        ),
         // A scene launch never resolves: « Lancement… » stays for the measure.
         connection: { sendMessagePromise: () => new Promise(() => {}) },
       }),
@@ -257,7 +285,9 @@ function expectFitsHeight(state: string, cols = 2) {
   // pass on an empty layout): the gap token and a fixed room-row height.
   expect(getComputedStyle(grid).rowGap).toBe("14px");
   const firstRow = roomRow("Parents");
-  expect(firstRow.getBoundingClientRect().height).toBe(76);
+  // 72 since 13.4 (lever 3 of D1: the lights tile under Ambiance; the row's
+  // content is 64px — 22 + 22 + 16 + 2 × 2 — so nothing is lost).
+  expect(firstRow.getBoundingClientRect().height).toBe(72);
 
   const report: string[] = [];
   const columns = Array.from(
@@ -283,6 +313,46 @@ function expectFitsHeight(state: string, cols = 2) {
       `[${state}] column ${i}: bottom ${colBottom.toFixed(1)}, content ${contentBottom(col).toFixed(1)} (${over > 0 ? `+${over}px OVER` : `${-over}px spare`})`,
     );
   });
+  // Every card holds its own content (13.4): the Ambiance card is `flex-1
+  // min-h-0` ABOVE the summary-tile row, so it could shrink and let its room
+  // rows run under the tile — the column bottom alone would never see it.
+  for (const [i, col] of columns.entries()) {
+    for (const card of col.querySelectorAll("section")) {
+      const content = card.lastElementChild!;
+      const inner =
+        lowestDescendantBottom(content) +
+        parseFloat(getComputedStyle(card).paddingBottom);
+      const bottom = card.getBoundingClientRect().bottom;
+      const title = card.querySelector("h2, h3")?.textContent ?? "?";
+      expect(
+        inner,
+        `[${state}] column ${i} « ${title} »: content ${Math.ceil(inner - bottom)}px past the card`,
+      ).toBeLessThanOrEqual(bottom + 0.5);
+      report.push(
+        `[${state}] column ${i} « ${title} »: ${(bottom - inner).toFixed(1)}px spare inside the card`,
+      );
+    }
+  }
+  // The lights summary tile (13.4, D1): inside its column, nothing cut (the
+  // widest live count « 7 allumées », or « Hors ligne »), a 48px action.
+  const tile = document.querySelector<HTMLElement>(
+    '[data-testid="lights-summary"]',
+  );
+  expect(tile, `[${state}] lights summary missing`).toBeTruthy();
+  const tileBox = tile!.getBoundingClientRect();
+  const leftCol = columns[0].getBoundingClientRect();
+  expect(tileBox.left).toBeGreaterThanOrEqual(leftCol.left - 0.5);
+  expect(tileBox.right).toBeLessThanOrEqual(leftCol.right + 0.5);
+  expect(tileBox.bottom).toBeLessThanOrEqual(leftCol.bottom + 0.5);
+  for (const el of tile!.querySelectorAll<HTMLElement>("span, button")) {
+    if (el.classList.contains("sr-only") || !el.textContent) continue;
+    expect(cutText(el), `[${state}] lights summary`).toBe("");
+  }
+  const action = tile!.querySelector('button[aria-label^="Éteindre"]')!;
+  expect(action.getBoundingClientRect().height).toBeGreaterThanOrEqual(48);
+  report.push(
+    `[${state}] lights summary ${tileBox.height.toFixed(1)}px high: « ${tile!.textContent} »`,
+  );
   // The grid itself is `flex-1` in a fixed-height stage, so ITS bottom is
   // always 724 — measuring it would be vacuous. What must stay above the
   // stage padding is every rendered descendant of the stage (top bar + grid
@@ -386,8 +456,9 @@ function expectTeslaCardHolds(state: string): string {
 }
 
 /**
- * « Maison » in 3 columns (12.1, D1): each tile (vacuum, light, watering, at
- * ~199px) keeps everything it paints inside its own BORDER. Not its padding:
+ * « Maison » (12.1, D1): each tile (vacuum and watering since 13.4, the light
+ * having left for the summary tile under Ambiance) keeps everything it paints
+ * inside its own BORDER. Not its padding:
  * `TileHeader` pulls the battery 8px into the corner on purpose (`-mr-2`).
  */
 function expectMaisonTilesFit(state: string): string {
@@ -395,7 +466,8 @@ function expectMaisonTilesFit(state: string): string {
   const cards = column.querySelectorAll("section");
   const grid = cards[cards.length - 1].lastElementChild!;
   const tiles = Array.from(grid.children);
-  expect(tiles.length).toBeGreaterThanOrEqual(3);
+  // 13.4: 2 tiles (was ≥ 3 with the light) — the light moved, by design.
+  expect(tiles.length).toBe(2);
   let minRight = Infinity;
   for (const tile of tiles) {
     const edge =
